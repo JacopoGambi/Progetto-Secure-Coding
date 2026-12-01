@@ -3,7 +3,8 @@ const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 
-const dataDir = path.join(__dirname, 'data');
+// DATA_DIR permette ai test di usare un database temporaneo isolato.
+const dataDir = process.env.DATA_DIR || path.join(__dirname, 'data');
 
 fs.mkdirSync(dataDir, { recursive: true });
 
@@ -178,5 +179,7 @@ function seed() {
 }
 
 seed();
+
+db.dataDir = dataDir;
 
 module.exports = db;

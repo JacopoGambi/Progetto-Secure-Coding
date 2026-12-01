@@ -16,9 +16,13 @@ const sanitizeHtml = require('sanitize-html');
 
 const db = require('./database');
 const payment = require('./payment');
+const { schemas, validate, asyncHandler } = require('./lib/validation');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Query string "semplice": niente oggetti annidati (?a[b]=1) né parsing di qs (V-17).
+app.set('query parser', 'simple');
 
 if (
   process.env.NODE_ENV === 'production' &&
@@ -33,8 +37,10 @@ fs.mkdirSync(uploadDir, { recursive: true });
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+// extended: false → i form producono solo stringhe (o array per chiavi ripetute,
+// che gli schemi rifiutano), mai oggetti annidati come password[a]=1 (V-01).
 app.use(express.urlencoded({
-  extended: true,
+  extended: false,
   limit: '20kb'
 }));
 
@@ -45,7 +51,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(session({
   store: new SQLiteStore({
     db: 'sessions.sqlite',
-    dir: path.join(__dirname, 'data')
+    dir: db.dataDir
   }),
   secret: process.env.SESSION_SECRET || 'shoplab-development-secret',
   resave: false,
@@ -124,21 +130,6 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-function validImageUrl(value) {
-  if (!value) return true;
-
-  try {
-    const url = new URL(value);
-
-    return (
-      ['http:', 'https:'].includes(url.protocol) &&
-      !url.username &&
-      !url.password
-    );
-  } catch {
-    return false;
-  }
-}
 
 function createToken() {
   return crypto.randomBytes(32).toString('hex');
@@ -383,19 +374,14 @@ app.get('/register', (req, res) => {
   res.render('register');
 });
 
-app.post('/register', async (req, res) => {
-  const username = (req.body.username || '').trim();
-  const email = (req.body.email || '').trim().toLowerCase();
-  const password = req.body.password || '';
+app.post('/register', validate({ body: schemas.register }, {
+  redirect: '/register',
+  message: 'Controlla i dati inseriti. Username: 3-30 caratteri tra lettere, numeri, "_", "." e "-".'
+}), asyncHandler(async (req, res) => {
+  const { username, email, password } = req.body;
 
-  if (
-    username.length < 3 ||
-    username.length > 30 ||
-    password.length < 8 ||
-    password.length > 128 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  ) {
-    notice(req, 'Controlla i dati inseriti.');
+  if (password.length < 8 || password.length > 128) {
+    notice(req, 'Controlla i dati inseriti. Password minima: 8 caratteri.');
     return res.redirect('/register');
   }
 
@@ -423,14 +409,17 @@ app.post('/register', async (req, res) => {
     notice(req, 'Username o email già utilizzati.');
     res.redirect('/register');
   }
-});
+}));
 
 app.get('/login', (req, res) => {
   res.render('login');
 });
 
-app.post('/login', async (req, res) => {
-  const email = (req.body.email || '').trim().toLowerCase();
+app.post('/login', validate({ body: schemas.login }, {
+  redirect: '/login',
+  message: 'Credenziali non valide.'
+}), asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
 
   const user = db.prepare(
     'SELECT * FROM users WHERE email = ?'
@@ -438,7 +427,7 @@ app.post('/login', async (req, res) => {
 
   if (
     !user ||
-    !(await bcrypt.compare(req.body.password || '', user.password))
+    !(await bcrypt.compare(password, user.password))
   ) {
     notice(req, 'Credenziali non valide.');
     return res.redirect('/login');
@@ -456,7 +445,7 @@ app.post('/login', async (req, res) => {
 
     res.redirect('/');
   });
-});
+}));
 
 app.post('/logout', requireAuth, (req, res) => {
   req.session.destroy(() => res.redirect('/'));
@@ -470,8 +459,11 @@ app.get('/forgot-password', (req, res) => {
   res.render('forgot-password');
 });
 
-app.post('/forgot-password', (req, res) => {
-  const email = (req.body.email || '').trim().toLowerCase();
+app.post('/forgot-password', validate({ body: schemas.forgotPassword }, {
+  redirect: '/forgot-password',
+  message: 'Inserisci un indirizzo email valido.'
+}), (req, res) => {
+  const { email } = req.body;
 
   const user = db.prepare(
     'SELECT id FROM users WHERE email = ?'
@@ -508,12 +500,8 @@ app.post('/forgot-password', (req, res) => {
   res.redirect('/forgot-password');
 });
 
-app.get('/reset-password', (req, res) => {
-  const token = req.query.token;
-
-  if (!token || typeof token !== 'string') {
-    return res.status(400).send('Token non valido');
-  }
+app.get('/reset-password', validate({ query: schemas.resetQuery }), (req, res) => {
+  const { token } = req.query;
 
   const reset = db.prepare(`
     SELECT * FROM password_resets
@@ -529,18 +517,13 @@ app.get('/reset-password', (req, res) => {
   res.render('reset-password', { token });
 });
 
-app.post('/reset-password', async (req, res) => {
-  const token = req.body.token;
-  const password = req.body.password || '';
+app.post('/reset-password', validate({ body: schemas.resetBody }), asyncHandler(async (req, res) => {
+  const { token, password } = req.body;
 
-  if (
-    typeof token !== 'string' ||
-    password.length < 8 ||
-    password.length > 128
-  ) {
+  if (password.length < 8 || password.length > 128) {
     notice(req, 'Password non valida. Minimo 8 caratteri.');
     return res.redirect(
-      `/reset-password?token=${encodeURIComponent(token || '')}`
+      `/reset-password?token=${encodeURIComponent(token)}`
     );
   }
 
@@ -587,33 +570,30 @@ app.post('/reset-password', async (req, res) => {
   } catch {
     res.status(400).send('Link non più valido');
   }
-});
+}));
 
 // --------------------------------------------------
 // CATALOGO CON ORDINAMENTO
 // --------------------------------------------------
 
-app.get('/', (req, res) => {
-  const search = (req.query.q || '').trim();
+app.get('/', validate({ query: schemas.catalogQuery }, {
+  redirect: '/',
+  message: 'Parametri di ricerca non validi.'
+}), (req, res) => {
+  const { q: search, sort, order } = req.query;
 
+  // sort e order sono già vincolati dallo schema a un insieme chiuso di valori;
+  // la mappa resta l'unica fonte dei frammenti SQL ammessi.
   const allowedSort = {
     name: 'name COLLATE NOCASE',
     price: 'price',
     date: 'created_at'
   };
 
-  const sort = Object.hasOwn(allowedSort, req.query.sort)
-    ? req.query.sort
-    : 'date';
-
-  const order = req.query.order === 'asc'
-    ? 'ASC'
-    : 'DESC';
-
   const sql = `
     SELECT * FROM products
     WHERE name LIKE ?
-    ORDER BY ${allowedSort[sort]} ${order}, id DESC
+    ORDER BY ${allowedSort[sort]} ${order === 'asc' ? 'ASC' : 'DESC'}, id DESC
   `;
 
   const products = db.prepare(sql).all(`%${search}%`);
@@ -630,7 +610,7 @@ app.get('/', (req, res) => {
 // PRODOTTI E RECENSIONI
 // --------------------------------------------------
 
-app.get('/products/:id', (req, res) => {
+app.get('/products/:id', validate({ params: schemas.idParam }), (req, res) => {
   const product = db.prepare(
     'SELECT * FROM products WHERE id = ?'
   ).get(req.params.id);
@@ -661,20 +641,14 @@ app.get('/products/:id', (req, res) => {
   });
 });
 
-app.post('/products/:id/reviews', requireAuth, (req, res) => {
-  const rating = Number(req.body.rating);
-  const comment = (req.body.comment || '').trim();
-
-  if (
-    !Number.isInteger(rating) ||
-    rating < 1 ||
-    rating > 5 ||
-    !comment ||
-    comment.length > 1000
-  ) {
-    notice(req, 'Recensione non valida.');
-    return res.redirect(`/products/${req.params.id}`);
-  }
+app.post('/products/:id/reviews', requireAuth,
+  validate({ params: schemas.idParam }),
+  validate({ body: schemas.review }, {
+    redirect: req => `/products/${req.params.id}`,
+    message: 'Recensione non valida.'
+  }),
+  (req, res) => {
+  const { rating, comment } = req.body;
 
   const product = db.prepare(
     'SELECT id FROM products WHERE id = ?'
@@ -702,18 +676,11 @@ app.post('/products/:id/reviews', requireAuth, (req, res) => {
 // ORDINI E PAGAMENTI
 // --------------------------------------------------
 
-app.post('/orders', requireAuth, (req, res) => {
-  const productId = Number(req.body.product_id);
-  const quantity = Number(req.body.quantity);
-
-  if (
-    !Number.isInteger(quantity) ||
-    quantity < 1 ||
-    quantity > 99
-  ) {
-    notice(req, 'Quantità non valida.');
-    return res.redirect('/');
-  }
+app.post('/orders', requireAuth, validate({ body: schemas.newOrder }, {
+  redirect: '/',
+  message: 'Quantità non valida.'
+}), (req, res) => {
+  const { product_id: productId, quantity } = req.body;
 
   const product = db.prepare(
     'SELECT * FROM products WHERE id = ?'
@@ -749,7 +716,7 @@ app.get('/orders', requireAuth, (req, res) => {
   res.render('orders', { orders });
 });
 
-app.get('/orders/:id', requireAuth, (req, res) => {
+app.get('/orders/:id', requireAuth, validate({ params: schemas.idParam }), (req, res) => {
   const order = db.prepare(`
     SELECT orders.*, products.name, products.image
     FROM orders
@@ -762,7 +729,7 @@ app.get('/orders/:id', requireAuth, (req, res) => {
   res.render('order', { order });
 });
 
-app.post('/orders/:id/pay', requireAuth, async (req, res) => {
+app.post('/orders/:id/pay', requireAuth, validate({ params: schemas.idParam }), asyncHandler(async (req, res) => {
   const order = db.prepare(`
     SELECT orders.*, users.email
     FROM orders
@@ -818,14 +785,15 @@ app.post('/orders/:id/pay', requireAuth, async (req, res) => {
     update();
     notice(req, 'Pagamento completato.');
   } catch (error) {
-    console.error(error);
-    notice(req, 'Pagamento non riuscito: ' + error.message);
+    // Il dettaglio resta nei log del server, all'utente un messaggio generico (V-13).
+    console.error('Pagamento ordine', order.id, error);
+    notice(req, 'Pagamento non riuscito. Riprova più tardi.');
   }
 
   res.redirect(`/orders/${order.id}`);
-});
+}));
 
-app.post('/orders/:id/cancel', requireAuth, (req, res) => {
+app.post('/orders/:id/cancel', requireAuth, validate({ params: schemas.idParam }), (req, res) => {
   const result = db.prepare(`
     UPDATE orders
     SET status = 'cancelled'
@@ -853,15 +821,12 @@ app.get('/profile', requireAuth, (req, res) => {
   res.render('profile', { profile });
 });
 
-app.post('/profile', requireAuth, upload.single('avatar'), async (req, res) => {
+app.post('/profile', requireAuth, upload.single('avatar'), validate({ body: schemas.profile }, {
+  redirect: '/profile',
+  message: 'Bio o URL non validi.'
+}), asyncHandler(async (req, res) => {
   try {
-    const bio = (req.body.bio || '').trim();
-    const imageUrl = (req.body.avatar_url || '').trim();
-
-    if (bio.length > 1000 || !validImageUrl(imageUrl)) {
-      notice(req, 'Bio o URL non validi.');
-      return res.redirect('/profile');
-    }
+    const { bio, avatar_url: imageUrl } = req.body;
 
     let avatar = db.prepare(
       'SELECT avatar FROM users WHERE id = ?'
@@ -880,13 +845,15 @@ app.post('/profile', requireAuth, upload.single('avatar'), async (req, res) => {
 
     notice(req, 'Profilo aggiornato.');
   } catch (error) {
-    notice(req, 'Errore immagine: ' + error.message);
+    // Nessun dettaglio di rete/DNS all'utente: evita l'oracolo sulla rete interna (V-13).
+    console.error('Import immagine profilo', error.message);
+    notice(req, 'Impossibile importare l\'immagine dall\'URL indicato.');
   }
 
   res.redirect('/profile');
-});
+}));
 
-app.get('/users/:id', (req, res) => {
+app.get('/users/:id', validate({ params: schemas.idParam }), (req, res) => {
   const profile = db.prepare(`
     SELECT id, username, bio, avatar, created_at
     FROM users WHERE id = ?
@@ -934,9 +901,8 @@ function requireApiAuth(req, res, next) {
 }
 
 // LOGIN API
-app.post('/api/login', async (req, res) => {
-  const email = (req.body.email || '').trim().toLowerCase();
-  const password = req.body.password || '';
+app.post('/api/login', validate({ body: schemas.login }), asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
 
   const user = db.prepare(
     'SELECT * FROM users WHERE email = ?'
@@ -968,7 +934,7 @@ app.post('/api/login', async (req, res) => {
       role: user.role
     }
   });
-});
+}));
 
 // LISTA PRODOTTI
 app.get('/api/products', (req, res) => {
@@ -982,7 +948,7 @@ app.get('/api/products', (req, res) => {
 });
 
 // DETTAGLIO PRODOTTO
-app.get('/api/products/:id', (req, res) => {
+app.get('/api/products/:id', validate({ params: schemas.idParam }), (req, res) => {
   const product = db.prepare(`
     SELECT id, name, description, price, image, stock, created_at
     FROM products WHERE id = ?
@@ -1020,7 +986,7 @@ app.get('/api/orders', requireApiAuth, (req, res) => {
 });
 
 // DETTAGLIO ORDINE API
-app.get('/api/orders/:id', requireApiAuth, (req, res) => {
+app.get('/api/orders/:id', requireApiAuth, validate({ params: schemas.idParam }), (req, res) => {
   const order = db.prepare(`
     SELECT orders.*, products.name, products.image
     FROM orders
@@ -1038,7 +1004,7 @@ app.get('/api/orders/:id', requireApiAuth, (req, res) => {
 });
 
 // PROFILO PUBBLICO API
-app.get('/api/users/:id', (req, res) => {
+app.get('/api/users/:id', validate({ params: schemas.idParam }), (req, res) => {
   const profile = db.prepare(`
     SELECT id, username, bio, avatar, created_at
     FROM users WHERE id = ?
@@ -1054,41 +1020,15 @@ app.get('/api/users/:id', (req, res) => {
 });
 
 // AGGIORNAMENTO PROFILO API
-app.put('/api/profile', requireApiAuth, async (req, res) => {
-  const allowed = ['bio', 'avatar_url'];
-  const keys = Object.keys(req.body || {});
-
-  if (!keys.length || keys.some(key => !allowed.includes(key))) {
-    return res.status(400).json({
-      error: 'Campi non validi. Usa bio e/o avatar_url.'
-    });
-  }
-
+// Lo schema strictObject sostituisce i controlli manuali: accetta solo
+// bio e avatar_url, con tipo stringa e lunghezza massima (anti mass-assignment).
+app.put('/api/profile', requireApiAuth, validate({ body: schemas.apiProfile }), asyncHandler(async (req, res) => {
   const current = db.prepare(
     'SELECT bio, avatar FROM users WHERE id = ?'
   ).get(req.apiUser.id);
 
-  const bio = Object.hasOwn(req.body, 'bio')
-    ? req.body.bio
-    : current.bio;
-
-  const imageUrl = Object.hasOwn(req.body, 'avatar_url')
-    ? req.body.avatar_url
-    : undefined;
-
-  if (typeof bio !== 'string' || bio.length > 1000) {
-    return res.status(400).json({
-      error: 'Bio non valida'
-    });
-  }
-
-  if (imageUrl !== undefined &&
-      (typeof imageUrl !== 'string' ||
-       !validImageUrl(imageUrl))) {
-    return res.status(400).json({
-      error: 'URL immagine non valido'
-    });
-  }
+  const bio = req.body.bio ?? current.bio;
+  const imageUrl = req.body.avatar_url;
 
   try {
     const avatar = imageUrl
@@ -1110,11 +1050,12 @@ app.put('/api/profile', requireApiAuth, async (req, res) => {
       }
     });
   } catch (error) {
+    console.error('Import immagine profilo (API)', error.message);
     res.status(400).json({
-      error: 'Impossibile aggiornare il profilo: ' + error.message
+      error: 'Impossibile importare l\'immagine dall\'URL indicato'
     });
   }
-});
+}));
 
 // --------------------------------------------------
 // ADMIN
@@ -1146,7 +1087,7 @@ app.get('/admin/products/new', requireAdmin, (req, res) => {
   res.render('admin/product-form', { product: null });
 });
 
-app.get('/admin/products/:id/edit', requireAdmin, (req, res) => {
+app.get('/admin/products/:id/edit', requireAdmin, validate({ params: schemas.idParam }), (req, res) => {
   const product = db.prepare(
     'SELECT * FROM products WHERE id = ?'
   ).get(req.params.id);
@@ -1156,30 +1097,18 @@ app.get('/admin/products/:id/edit', requireAdmin, (req, res) => {
   res.render('admin/product-form', { product });
 });
 
-app.post('/admin/products', requireAdmin, upload.single('image'), (req, res) => {
+app.post('/admin/products', requireAdmin, upload.single('image'), validate({ body: schemas.product }, {
+  // Redirect costruito solo da un id numerico validato, mai dall'input grezzo.
+  redirect: req => (/^[1-9][0-9]{0,9}$/.test(req.body.id || '')
+    ? `/admin/products/${req.body.id}/edit`
+    : '/admin/products/new'),
+  message: 'Dati prodotto non validi.'
+}), (req, res) => {
   const {
-    id, name, description, price, stock, image_url
+    name, description, image_url,
+    price: amount, stock: quantity
   } = req.body;
-
-  const amount = Number(price);
-  const quantity = Number(stock);
-
-  if (
-    !name ||
-    name.trim().length > 120 ||
-    !description ||
-    description.length > 5000 ||
-    !Number.isFinite(amount) ||
-    amount < 0 ||
-    !Number.isInteger(quantity) ||
-    quantity < 0 ||
-    !validImageUrl(image_url)
-  ) {
-    notice(req, 'Dati prodotto non validi.');
-    return res.redirect(
-      id ? `/admin/products/${id}/edit` : '/admin/products/new'
-    );
-  }
+  const id = req.body.id || null;
 
   const existing = id
     ? db.prepare('SELECT * FROM products WHERE id = ?').get(id)
@@ -1198,19 +1127,19 @@ app.post('/admin/products', requireAdmin, upload.single('image'), (req, res) => 
       UPDATE products
       SET name = ?, description = ?, price = ?, stock = ?, image = ?
       WHERE id = ?
-    `).run(name.trim(), description.trim(), amount, quantity, image, id);
+    `).run(name, description, amount, quantity, image, id);
   } else {
     db.prepare(`
       INSERT INTO products (name, description, price, stock, image)
       VALUES (?, ?, ?, ?, ?)
-    `).run(name.trim(), description.trim(), amount, quantity, image);
+    `).run(name, description, amount, quantity, image);
   }
 
   notice(req, 'Prodotto salvato.');
   res.redirect('/admin');
 });
 
-app.post('/admin/products/:id/delete', requireAdmin, (req, res) => {
+app.post('/admin/products/:id/delete', requireAdmin, validate({ params: schemas.idParam }), (req, res) => {
   const used = db.prepare(`
     SELECT COUNT(*) AS count FROM orders WHERE product_id = ?
   `).get(req.params.id);
@@ -1229,8 +1158,11 @@ app.post('/admin/products/:id/delete', requireAdmin, (req, res) => {
 });
 
 // RICERCA E GESTIONE UTENTI
-app.get('/admin/users', requireAdmin, (req, res) => {
-  const search = (req.query.q || '').trim();
+app.get('/admin/users', requireAdmin, validate({ query: schemas.adminUsersQuery }, {
+  redirect: '/admin/users',
+  message: 'Ricerca non valida.'
+}), (req, res) => {
+  const { q: search } = req.query;
 
   const users = db.prepare(`
     SELECT id, username, email, role, created_at
@@ -1242,13 +1174,10 @@ app.get('/admin/users', requireAdmin, (req, res) => {
   res.render('admin/users', { users, search });
 });
 
-app.post('/admin/users/:id/role', requireAdmin, (req, res) => {
-  const role = req.body.role;
-  const id = Number(req.params.id);
-
-  if (!['user', 'admin'].includes(role)) {
-    return res.status(400).send('Ruolo non valido');
-  }
+app.post('/admin/users/:id/role', requireAdmin,
+  validate({ params: schemas.idParam, body: schemas.role }), (req, res) => {
+  const { role } = req.body;
+  const { id } = req.params;
 
   if (id === req.session.user.id && role !== 'admin') {
     notice(req, 'Non puoi rimuovere il tuo ruolo admin.');
@@ -1315,24 +1244,40 @@ app.post('/mock-payments/charges', (req, res) => {
 // ERRORI
 // --------------------------------------------------
 
+// Gestore centrale: unico punto in cui gli errori diventano risposte.
+// Il dettaglio resta nei log; il client riceve solo messaggi generici (V-13).
 app.use((err, req, res, next) => {
-  console.error(err);
+  const isClientError =
+    err.name === 'ValidationError' ||
+    err.type === 'entity.parse.failed' ||
+    err.type === 'entity.too.large' ||
+    err instanceof multer.MulterError ||
+    err.message === 'Formato immagine non supportato';
+
+  if (isClientError) {
+    console.warn(`Richiesta rifiutata ${req.method} ${req.path}:`, err.message);
+  } else {
+    console.error(`Errore ${req.method} ${req.path}:`, err);
+  }
+
+  if (res.headersSent) {
+    return next(err);
+  }
 
   if (req.path.startsWith('/api/')) {
-    return res.status(400).json({
-      error: 'Richiesta non valida'
+    return res.status(isClientError ? 400 : 500).json({
+      error: isClientError ? 'Richiesta non valida' : 'Errore interno del server'
     });
   }
 
-  if (
-    err instanceof multer.MulterError ||
-    err.message === 'Formato immagine non supportato'
-  ) {
-    notice(req, err.message);
-    return res.redirect(req.get('referer') || '/');
+  if (isClientError && (err instanceof multer.MulterError || err.message === 'Formato immagine non supportato')) {
+    notice(req, 'Immagine non valida: usa un file JPEG, PNG, WebP o GIF fino a 3 MB.');
+    // Destinazione fissa, non il Referer controllato dal client (V-20).
+    return res.redirect(req.path.startsWith('/admin') ? '/admin' : '/profile');
   }
 
-  res.status(500).send('Errore interno del server');
+  res.status(isClientError ? 400 : 500)
+    .send(isClientError ? 'Richiesta non valida' : 'Errore interno del server');
 });
 
 app.listen(PORT, () => {
