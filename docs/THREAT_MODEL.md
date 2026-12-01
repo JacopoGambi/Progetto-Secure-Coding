@@ -6,7 +6,7 @@ Analisi delle minacce e delle vulnerabilità della **baseline insicura** di Shop
 |---|---|
 | **Oggetto** | tag `v1-insecure` (commit `2da90be`) — cartella `app/` |
 | **Metodologia** | DFD con trust boundary → STRIDE per componente → code review manuale + PoC dinamici → mappatura OWASP Top 10:2025 e CWE → valutazione CVSS v3.1 |
-| **Strumenti** | lettura del codice, `curl`, script Node (`fetch`), `npm audit`, `npm view` (deprecazioni) |
+| **Strumenti** | lettura del codice, `curl`, script Node (`fetch`), Semgrep (SAST), Gitleaks (secret scanning), `npm audit` e `npm view` (SCA), vedi §9 |
 | **Evidenze** | `poc/run_poc.sh` → `docs/evidence/poc_results.txt`, `docs/evidence/controlli_verificati.txt`, `docs/evidence/npm_audit_v1.json`, `docs/evidence/poc_dos_crash.log` |
 
 > I numeri di riga si riferiscono ai file di `app/` nella versione `v1-insecure`.
@@ -459,7 +459,72 @@ Ordine di intervento, una correzione per commit, dal rischio più alto:
 Ogni intervento sarà accompagnato da un test automatico che riproduce la PoC: fallisce sulla baseline e passa
 sul codice corretto.
 
-## 9. Fuori ambito
+## 9. Confronto con gli strumenti automatici
+
+Oltre alla review manuale, la baseline è stata analizzata con tre strumenti automatici, per misurare quanto
+avrebbero rilevato da soli.
+
+| Strumento | Tipo | Configurazione | Output |
+|---|---|---|---|
+| **Semgrep** 1.187.0 | SAST | `p/javascript`, `p/nodejs`, `p/expressjs`, `p/owasp-top-ten`, `p/secrets` (112 regole) + `p/security-audit`, `p/default`, `p/xss`, `p/sql-injection` (208 regole), `--metrics=off` | `evidence/sast/semgrep_v1*.json` |
+| **Gitleaks** 8.30.1 | Secret scanning | `gitleaks git` (intera storia, 6 commit) e `gitleaks dir app` | `evidence/sast/gitleaks_*.json` (redatti) |
+| **npm audit** | SCA | `npm audit --json` | `evidence/npm_audit_v1.json` |
+
+### 9.1 Finding dei tool
+
+| Tool | Finding | Valutazione |
+|---|---|---|
+| Semgrep | `express-cookie-session-no-secure` / `-default-name` / `-no-expires` (riga 45) | ✅ vero positivo → V-18 |
+| Semgrep | `express-cookie-session-no-domain` / `-no-path` (riga 45) | ⚠️ non è una vulnerabilità: un cookie *host-only*, senza `Domain`, è anzi la scelta più sicura |
+| Semgrep | `express-check-csurf-middleware-usage` (riga 20, INFO) | ✅ vero positivo → V-10 (CSRF). La regola suggerisce `csurf`, che però è **deprecato** |
+| Semgrep | `path-join-resolve-traversal` (riga 323) | ❌ falso positivo: il nome del file è generato dal server (`Date.now()` + `randomUUID()`) |
+| Semgrep | `template-explicit-unescape` (`product.ejs:118`, `public-profile.ejs:21`) | ❌ falso positivo: `<%-` stampa HTML già sanificato da `sanitize-html`, verificato con payload XSS |
+| Gitleaks | 43× `generic-api-key` in `evidence/poc_server.log` (stesso file in due commit) | ✅ conferma indiretta di **V-19**: i token di reset stampati dall'app finiscono nei log |
+| Gitleaks | 1× `curl-auth-header` in `poc/run_poc.sh` | ✅ è la API key di default (V-09) usata dal PoC, non un segreto reale |
+| npm audit | 7 vulnerabilità (`tar`, `cacache`, `make-fetch-happen`, …) | ✅ vero positivo → V-15, ma **non segnala `multer` 1.x**, che il registro dichiara vulnerabile |
+
+### 9.2 Copertura: review manuale + PoC contro strumenti
+
+| ID | Vulnerabilità | Semgrep | Gitleaks | npm audit |
+|---|---|:-:|:-:|:-:|
+| V-01 | DoS da type confusion | ❌ | — | — |
+| V-02 | Credenziali di default | ❌ | ❌ | — |
+| V-03 | Brute force | ❌ | — | — |
+| V-04 | Privilegio stantio | ❌ | — | — |
+| V-05 | Sessioni dopo il reset | ❌ | — | — |
+| V-06 | User enumeration | ❌ | — | — |
+| V-07 | Forgot-password senza limiti | ❌ | — | — |
+| V-08 | Token API non revocabili | ❌ | — | — |
+| V-09 | Segreti hardcoded come fallback | ❌ | ❌ | — |
+| V-10 | Header / CSRF | 🟡 solo CSRF | — | — |
+| V-11 | Upload senza verifica del contenuto | ❌ | — | — |
+| V-12 | SSRF (DNS rebinding) | ❌ | — | — |
+| V-13 | Errori con dettagli interni | ❌ | — | — |
+| V-14 | Race condition nel pagamento | ❌ | — | — |
+| V-15 | Dipendenze | — | — | 🟡 manca `multer` |
+| V-16 | Policy password | ❌ | — | — |
+| V-17 | Validazione non allow-list | ❌ | — | — |
+| V-18 | Cookie di sessione | ✅ | — | — |
+| V-19 | Logging / token nei log | ❌ | 🟡 indiretto | — |
+| V-20 | Open redirect | ❌ | — | — |
+| V-21 | Mock di pagamento esposto | ❌ | 🟡 nel PoC | — |
+
+**Considerazioni:**
+- I tool rilevano **3 vulnerabilità su 21** in modo pieno o parziale, tutte di gravità media o bassa. Nessuna
+  delle 4 più gravi (V-01, V-02, V-03, V-04) viene segnalata.
+- Le vulnerabilità mancate sono di **logica e di design**: autorizzazione, stato della sessione, concorrenza,
+  gestione delle eccezioni, controlli assenti. La SAST basata su pattern non le vede perché il codice è
+  sintatticamente "pulito", e ChatGPT evita proprio gli anti-pattern classici (query concatenate, `eval`, MD5)
+  che le regole cercano.
+- Gitleaks non segnala i segreti hardcoded nel codice (`'shoplab-development-secret'`, `'Admin123!'`), perché
+  hanno bassa entropia e non corrispondono a formati noti di chiavi.
+- Su 9 finding di Semgrep, 3 sono falsi positivi e 2 non sono vulnerabilità. Anche il suggerimento della
+  regola CSRF (`csurf`) indica un pacchetto deprecato.
+- **Conclusione:** con codice generato da un LLM moderno, gli strumenti automatici sono necessari ma non
+  sufficienti. Il grosso delle vulnerabilità è emerso solo dalla review manuale guidata dal threat model e
+  verificata con PoC dinamici.
+
+## 10. Fuori ambito
 
 - Sicurezza dell'host, del sistema operativo e della rete (firewall, TLS terminato da un reverse proxy).
 - Integrazione con un provider di pagamento reale (webhook firmati).
