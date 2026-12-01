@@ -12,7 +12,32 @@
     value="<%= search %>"
     placeholder="Cerca un prodotto..."
   >
-  <button class="btn">Cerca</button>
+
+  <select name="sort">
+    <option value="date" <%= sort === 'date' ? 'selected' : '' %>>
+      Data di inserimento
+    </option>
+
+    <option value="name" <%= sort === 'name' ? 'selected' : '' %>>
+      Nome
+    </option>
+
+    <option value="price" <%= sort === 'price' ? 'selected' : '' %>>
+      Prezzo
+    </option>
+  </select>
+
+  <select name="order">
+    <option value="asc" <%= order === 'asc' ? 'selected' : '' %>>
+      Crescente
+    </option>
+
+    <option value="desc" <%= order === 'desc' ? 'selected' : '' %>>
+      Decrescente
+    </option>
+  </select>
+
+  <button class="btn">Applica</button>
 </form>
 
 <h2>Catalogo prodotti</h2>
@@ -26,10 +51,14 @@
         <% } else { %>
           <div class="placeholder">Nessuna immagine</div>
         <% } %>
+
         <h3><%= product.name %></h3>
       </a>
 
-      <p class="price">€ <%= product.price.toFixed(2) %></p>
+      <p class="price">
+        € <%= product.price.toFixed(2) %>
+      </p>
+
       <p>Disponibilità: <%= product.stock %></p>
 
       <a class="btn" href="/products/<%= product.id %>">

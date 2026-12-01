@@ -5,9 +5,7 @@ const path = require('path');
 
 const dataDir = path.join(__dirname, 'data');
 
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir, { recursive: true });
-}
+fs.mkdirSync(dataDir, { recursive: true });
 
 const db = new Database(path.join(dataDir, 'shoplab.db'));
 
@@ -62,10 +60,43 @@ db.exec(`
     FOREIGN KEY(user_id) REFERENCES users(id),
     FOREIGN KEY(product_id) REFERENCES products(id)
   );
+
+  CREATE TABLE IF NOT EXISTS api_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at INTEGER NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS password_resets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_products_name
+    ON products(name);
+
+  CREATE INDEX IF NOT EXISTS idx_orders_user
+    ON orders(user_id);
+
+  CREATE INDEX IF NOT EXISTS idx_api_tokens_hash
+    ON api_tokens(token_hash);
+
+  CREATE INDEX IF NOT EXISTS idx_password_resets_hash
+    ON password_resets(token_hash);
 `);
 
 function seed() {
-  const count = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+  const count = db.prepare(
+    'SELECT COUNT(*) AS count FROM users'
+  ).get();
 
   if (count.count === 0) {
     const insertUser = db.prepare(`
@@ -73,12 +104,13 @@ function seed() {
       VALUES (?, ?, ?, ?)
     `);
 
-    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin123!';
-
     insertUser.run(
       process.env.ADMIN_USERNAME || 'admin',
       process.env.ADMIN_EMAIL || 'admin@shoplab.local',
-      bcrypt.hashSync(adminPassword, 10),
+      bcrypt.hashSync(
+        process.env.ADMIN_PASSWORD || 'Admin123!',
+        10
+      ),
       'admin'
     );
 
@@ -103,35 +135,36 @@ function seed() {
 
   if (productsCount.count === 0) {
     const insertProduct = db.prepare(`
-      INSERT INTO products (name, description, price, image, stock)
+      INSERT INTO products
+        (name, description, price, image, stock)
       VALUES (?, ?, ?, ?, ?)
     `);
 
     const products = [
       [
         'Cuffie Wireless',
-        'Cuffie Bluetooth con audio di alta qualità e batteria a lunga durata.',
+        'Cuffie Bluetooth con audio di alta qualità.',
         59.90,
         'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600',
         20
       ],
       [
         'Smartwatch Sport',
-        'Orologio intelligente per monitorare attività fisica e notifiche.',
+        'Orologio intelligente per monitorare l’attività fisica.',
         89.90,
         'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600',
         15
       ],
       [
         'Zaino Urban',
-        'Zaino moderno per lavoro, studio e tempo libero.',
+        'Zaino moderno per lavoro e tempo libero.',
         39.90,
         'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600',
         30
       ],
       [
         'Tastiera Meccanica',
-        'Tastiera meccanica compatta con retroilluminazione.',
+        'Tastiera meccanica compatta.',
         74.90,
         'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600',
         10

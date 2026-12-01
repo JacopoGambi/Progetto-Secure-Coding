@@ -1,0 +1,45 @@
+### PoC-01 DoS: type confusion su /api/login (JSON)
+   server CRASHATO (1 richiesta non autenticata)
+   [server giù -> riavvio]
+### PoC-02 DoS: type confusion su /login (form, password[a]=1)
+   server CRASHATO
+   [server giù -> riavvio]
+### PoC-03 DoS: type confusion su /reset-password (token valido del proprio account)
+   server CRASHATO
+   [server giù -> riavvio]
+### PoC-04 Brute force: 40 login errati su /api/login
+401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 
+   (nessun 429 / lockout)
+### PoC-05 User enumeration via timing (/login, media 15 richieste)
+   mario@shoplab.local    80.8 ms
+   nobody@nowhere.it      23.0 ms
+### PoC-06 User enumeration via messaggio di registrazione
+   messaggio: Username o email già utilizzati.
+### PoC-07 Privilegio stantio: admin declassato mantiene /admin
+   mario (ora 'user') GET /admin -> 200
+### PoC-08 Sessione web non invalidata dopo reset password
+   reset password -> 302
+   vecchia sessione GET /profile -> 200 (200 = ancora valida)
+### PoC-09 Token API: validità 30 giorni, nessun endpoint di revoca/logout
+   "expires_in":2592000
+   POST /api/logout -> 404
+### PoC-10 Segreti/credenziali di default (fallback hardcoded)
+   /c/Users/jacop/Desktop/Laboratorio di Sicurezza e Privacy/Progetto_Secure_Coding/app/app.js:50:  secret: process.env.SESSION_SECRET || 'shoplab-development-secret',
+   /c/Users/jacop/Desktop/Laboratorio di Sicurezza e Privacy/Progetto_Secure_Coding/app/app.js:1278:    process.env.PAYMENT_API_KEY || 'shoplab-development-key'
+   /c/Users/jacop/Desktop/Laboratorio di Sicurezza e Privacy/Progetto_Secure_Coding/app/database.js:111:        process.env.ADMIN_PASSWORD || 'Admin123!',
+   mock payments con chiave di default -> 200
+### PoC-11 Header di sicurezza assenti / fingerprinting
+   Content-Security-Policy: ASSENTE
+   X-Frame-Options: ASSENTE
+   Strict-Transport-Security: ASSENTE
+   X-Content-Type-Options: ASSENTE
+   X-Powered-By: Express
+### PoC-12 Upload: contenuto non verificato (testo con MIME image/png accettato)
+   salvato: /uploads/1796123459241-34509a6b-0517-40a0-971b-6f1d359bba98.png
+   content-type servito: image/png | corpo: SHOPLAB-POC: file di testo, non una immagine
+### PoC-13 Information disclosure nei messaggi d'errore (oracolo SSRF)
+   http://127.0.0.1:3000/       ->    http://10.0.0.1/             ->    http://nonexistent.invalid/  -> ### PoC-14 SSRF via DNS rebinding (TOCTOU tra dns.lookup e fetch)
+   host 7f000001.08080808.rbndr.us alterna 127.0.0.1 / 8.8.8.8: vedi analisi nel THREAT_MODEL
+### PoC-15 Rate limiting assente su /forgot-password (spam di token)
+302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 
+   token generati nel log: 22

@@ -1,0 +1,209 @@
+ShopLab avviato su http://localhost:3000
+C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:938
+  const email = (req.body.email || '').trim().toLowerCase();
+                                       ^
+
+TypeError: (req.body.email || "").trim is not a function
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:938:40
+    at Layer.handle [as handle_request] (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\index.js:284:15
+    at Function.process_params (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\index.js:346:12)
+    at next (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\index.js:280:10)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:103:3
+    at Layer.handle [as handle_request] (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\layer.js:95:5)
+
+Node.js v22.20.0
+ShopLab avviato su http://localhost:3000
+C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:286
+                nextTick(callback.bind(this, Error("Illegal arguments: "+(typeof s)+', '+(typeof hash))));
+                                             ^
+
+Error: Illegal arguments: object, string
+    at _async (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:286:46)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:307:17
+    at new Promise (<anonymous>)
+    at bcrypt.compare (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:306:20)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:441:20
+    at Layer.handle [as handle_request] (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\index.js:284:15
+
+Node.js v22.20.0
+ShopLab avviato su http://localhost:3000
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=56ba4d5978d51a9ed1ed3b105d71ea5e1e60b2a0467b0c0bc8588f4ec7c71730
+Scadenza: 1 ora
+================================
+
+C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:214
+                nextTick(callback.bind(this, Error("Illegal arguments: "+(typeof s)+', '+(typeof salt))));
+                                             ^
+
+Error: Illegal arguments: object, number
+    at _async (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:214:46)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:223:17
+    at new Promise (<anonymous>)
+    at bcrypt.hash (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\bcryptjs\dist\bcrypt.js:222:20)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:558:37
+    at Layer.handle [as handle_request] (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\layer.js:95:5)
+    at next (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\layer.js:95:5)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\express\lib\router\index.js:284:15
+
+Node.js v22.20.0
+ShopLab avviato su http://localhost:3000
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=3ff649b93c82690fbbbf55e12da9aa7c7f95fa62afb92606504a217a72e3dfcd
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=cf9158c3bca7f900e574bf9bde031d9f60f4e0988522ba2bbf28d863604289aa
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=be290a9bf84b0d8d45570bfae95764865fed7bbbe7e92d84f4d4b986226db785
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=96952affae675c853049f6552b5e3e53641d347909763536c4ca296034506ace
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=f464158d17c5e841d952b518e060e5209eaf66c540e6098f6530e777992267d5
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=0f43a4e38310e438a2287dee6d4d9aa57f147a06b7bc10fe62dd547e8fb0c75e
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=616ef0f79c753b07d6d4d41a10b8afa26ef22ac9fdb213118fb006a657a25998
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=f7eaa8ed52221c853b4fcbe94a6ec4b7f069b6ed6f40112d204718ae0b09da21
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=0ed794cf9c2f9aeed8b2513037bd9d21754b3b58e13ff39addfbf2772cdda6ee
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=feaec1f49d3fd58be71dd761a574ce2859df23c035549c5bf8aa54d2a822d92c
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=b9f0a45b4f6356825d9f793bb2f0c9b7ad8a20cfc4ea6217e765cbbe4425559d
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=b842ac5c195ad156abffc0c5f55d321751cc37aa20702346f0e25fb1fd0c0a88
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=0f9dcbfde17ce9a5622ef8db3eaa5c584075f3002fb38baa4308b8e8c32f2492
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=4ac67d0a792a5b1a5377f1c79aa34c06eb0c7c5a2f9bb3b92bb8d8383696d855
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=a116cb4c3793ff4db908091c1f4d237ce5542cefe0e603c597c9160d65f2ce5b
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=206c0c0844a7d8aa080f032ddd1f4f2cee57f17498468df00faad68e2a7fb136
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=ba3eabef5288df4594dbe55b1be08e89274f75bbd3efad5f813aeca5d97e42cf
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=ed4c4cdae9513e2c0f8b953249dd7fa3d481fd7378b41eaa91c11cf3b4a43cdd
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=a835cf27d2503a8e65db115d39519b56fa4e04fe3fc01f257a34993b6f34c2c9
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=03a81b37d3a49b83a0c017f97ef2ac4f2725173499018e942c04ed0edfb36206
+Scadenza: 1 ora
+================================
+
+
+================================
+SHOPLAB - PASSWORD RESET
+http://localhost:3000/reset-password?token=7c18ced943d0581177361b7dd67d020f4b441c7eca1a6f69a23373b8151610b1
+Scadenza: 1 ora
+================================
+

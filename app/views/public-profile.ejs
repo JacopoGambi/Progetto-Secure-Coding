@@ -1,8 +1,13 @@
 <%- include('partials/header') %>
 
 <section class="profile-public">
+
   <% if (profile.avatar) { %>
-    <img class="avatar large" src="<%= profile.avatar %>" alt="Avatar di <%= profile.username %>">
+    <img
+      class="avatar large"
+      src="<%= profile.avatar %>"
+      alt="Avatar di <%= profile.username %>"
+    >
   <% } else { %>
     <div class="avatar large placeholder">?</div>
   <% } %>
@@ -11,9 +16,18 @@
 
   <h3>Biografia</h3>
 
-  <p><%= profile.bio || 'Nessuna biografia disponibile.' %></p>
+  <div class="markdown-content">
+    <% if (profile.bio) { %>
+      <%- markdown(profile.bio) %>
+    <% } else { %>
+      <p>Nessuna biografia disponibile.</p>
+    <% } %>
+  </div>
 
-  <small>Iscritto dal: <%= profile.created_at %></small>
+  <small>
+    Iscritto dal: <%= profile.created_at %>
+  </small>
+
 </section>
 
 <%- include('partials/footer') %>

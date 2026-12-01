@@ -2,45 +2,88 @@
 
 <h1>Gestione utenti</h1>
 
+<form action="/admin/users" method="GET" class="search">
+  <input
+    type="search"
+    name="q"
+    value="<%= search %>"
+    placeholder="Cerca username o email..."
+  >
+
+  <button class="btn">Cerca</button>
+
+  <% if (search) { %>
+    <a class="btn btn-danger" href="/admin/users">
+      Cancella ricerca
+    </a>
+  <% } %>
+</form>
+
+<p>
+  Risultati trovati: <strong><%= users.length %></strong>
+</p>
+
 <div class="table-wrap">
-<table>
-  <thead>
-    <tr>
-      <th>ID</th>
-      <th>Username</th>
-      <th>Email</th>
-      <th>Ruolo</th>
-      <th>Modifica ruolo</th>
-    </tr>
-  </thead>
-
-  <tbody>
-    <% users.forEach(item => { %>
+  <table>
+    <thead>
       <tr>
-        <td><%= item.id %></td>
-        <td><%= item.username %></td>
-        <td><%= item.email %></td>
-        <td><%= item.role %></td>
-
-        <td>
-          <form action="/admin/users/<%= item.id %>/role" method="POST">
-            <select name="role">
-              <option value="user" <%= item.role === 'user' ? 'selected' : '' %>>
-                User
-              </option>
-
-              <option value="admin" <%= item.role === 'admin' ? 'selected' : '' %>>
-                Admin
-              </option>
-            </select>
-
-            <button class="btn btn-small">Aggiorna</button>
-          </form>
-        </td>
+        <th>ID</th>
+        <th>Username</th>
+        <th>Email</th>
+        <th>Ruolo</th>
+        <th>Modifica ruolo</th>
       </tr>
-    <% }) %>
-  </tbody>
-</table>
+    </thead>
+
+    <tbody>
+      <% users.forEach(item => { %>
+        <tr>
+          <td><%= item.id %></td>
+
+          <td><%= item.username %></td>
+
+          <td><%= item.email %></td>
+
+          <td><%= item.role %></td>
+
+          <td>
+            <form
+              action="/admin/users/<%= item.id %>/role"
+              method="POST"
+            >
+              <select name="role">
+                <option
+                  value="user"
+                  <%= item.role === 'user' ? 'selected' : '' %>
+                >
+                  User
+                </option>
+
+                <option
+                  value="admin"
+                  <%= item.role === 'admin' ? 'selected' : '' %>
+                >
+                  Admin
+                </option>
+              </select>
+
+              <button class="btn btn-small">
+                Aggiorna
+              </button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+
+      <% if (users.length === 0) { %>
+        <tr>
+          <td colspan="5">
+            Nessun utente trovato.
+          </td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
 </div>
 
 <a href="/admin">Torna al pannello</a>

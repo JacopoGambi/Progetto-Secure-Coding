@@ -5,15 +5,34 @@
 
   <form method="POST" action="/login">
     <label>Email</label>
-    <input type="email" name="email" required>
+    <input
+      type="email"
+      name="email"
+      required
+      autocomplete="email"
+    >
 
     <label>Password</label>
-    <input type="password" name="password" required>
+    <input
+      type="password"
+      name="password"
+      required
+      autocomplete="current-password"
+    >
 
     <button class="btn full">Accedi</button>
   </form>
 
-  <p>Non hai un account? <a href="/register">Registrati</a></p>
+  <p>
+    <a href="/forgot-password">
+      Hai dimenticato la password?
+    </a>
+  </p>
+
+  <p>
+    Non hai un account?
+    <a href="/register">Registrati</a>
+  </p>
 </section>
 
 <%- include('partials/footer') %>
