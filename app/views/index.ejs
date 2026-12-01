@@ -1,0 +1,46 @@
+<%- include('partials/header') %>
+
+<section class="hero">
+  <h1>Benvenuto su ShopLab</h1>
+  <p>Scopri i nostri prodotti.</p>
+</section>
+
+<form action="/" method="GET" class="search">
+  <input
+    type="search"
+    name="q"
+    value="<%= search %>"
+    placeholder="Cerca un prodotto..."
+  >
+  <button class="btn">Cerca</button>
+</form>
+
+<h2>Catalogo prodotti</h2>
+
+<div class="products">
+  <% products.forEach(product => { %>
+    <article class="card">
+      <a href="/products/<%= product.id %>">
+        <% if (product.image) { %>
+          <img src="<%= product.image %>" alt="<%= product.name %>">
+        <% } else { %>
+          <div class="placeholder">Nessuna immagine</div>
+        <% } %>
+        <h3><%= product.name %></h3>
+      </a>
+
+      <p class="price">€ <%= product.price.toFixed(2) %></p>
+      <p>Disponibilità: <%= product.stock %></p>
+
+      <a class="btn" href="/products/<%= product.id %>">
+        Dettagli
+      </a>
+    </article>
+  <% }) %>
+
+  <% if (products.length === 0) { %>
+    <p>Nessun prodotto trovato.</p>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

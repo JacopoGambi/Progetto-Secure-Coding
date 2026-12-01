@@ -1,0 +1,37 @@
+<%- include('partials/header') %>
+
+<h1>I miei ordini</h1>
+
+<% if (orders.length === 0) { %>
+  <p>Non hai ancora effettuato ordini.</p>
+<% } %>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Ordine</th>
+      <th>Prodotto</th>
+      <th>Quantità</th>
+      <th>Totale</th>
+      <th>Stato</th>
+      <th>Dettagli</th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <% orders.forEach(order => { %>
+      <tr>
+        <td>#<%= order.id %></td>
+        <td><%= order.name %></td>
+        <td><%= order.quantity %></td>
+        <td>€ <%= order.total.toFixed(2) %></td>
+        <td><%= order.status %></td>
+        <td><a href="/orders/<%= order.id %>">Apri</a></td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+</div>
+
+<%- include('partials/footer') %>

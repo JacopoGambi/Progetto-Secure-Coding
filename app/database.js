@@ -1,0 +1,149 @@
+const Database = require('better-sqlite3');
+const bcrypt = require('bcryptjs');
+const fs = require('fs');
+const path = require('path');
+
+const dataDir = path.join(__dirname, 'data');
+
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const db = new Database(path.join(dataDir, 'shoplab.db'));
+
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL UNIQUE,
+    password TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user'
+      CHECK(role IN ('user', 'admin')),
+    bio TEXT DEFAULT '',
+    avatar TEXT DEFAULT '',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    price REAL NOT NULL CHECK(price >= 0),
+    image TEXT DEFAULT '',
+    stock INTEGER NOT NULL DEFAULT 0 CHECK(stock >= 0),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(user_id, product_id),
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    product_id INTEGER NOT NULL,
+    quantity INTEGER NOT NULL CHECK(quantity > 0),
+    total REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+      CHECK(status IN ('pending', 'paid', 'cancelled')),
+    payment_reference TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    FOREIGN KEY(product_id) REFERENCES products(id)
+  );
+`);
+
+function seed() {
+  const count = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+
+  if (count.count === 0) {
+    const insertUser = db.prepare(`
+      INSERT INTO users (username, email, password, role)
+      VALUES (?, ?, ?, ?)
+    `);
+
+    const adminPassword = process.env.ADMIN_PASSWORD || 'Admin123!';
+
+    insertUser.run(
+      process.env.ADMIN_USERNAME || 'admin',
+      process.env.ADMIN_EMAIL || 'admin@shoplab.local',
+      bcrypt.hashSync(adminPassword, 10),
+      'admin'
+    );
+
+    insertUser.run(
+      'mario',
+      'mario@shoplab.local',
+      bcrypt.hashSync('User123!', 10),
+      'user'
+    );
+
+    insertUser.run(
+      'giulia',
+      'giulia@shoplab.local',
+      bcrypt.hashSync('User123!', 10),
+      'user'
+    );
+  }
+
+  const productsCount = db.prepare(
+    'SELECT COUNT(*) AS count FROM products'
+  ).get();
+
+  if (productsCount.count === 0) {
+    const insertProduct = db.prepare(`
+      INSERT INTO products (name, description, price, image, stock)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+
+    const products = [
+      [
+        'Cuffie Wireless',
+        'Cuffie Bluetooth con audio di alta qualità e batteria a lunga durata.',
+        59.90,
+        'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600',
+        20
+      ],
+      [
+        'Smartwatch Sport',
+        'Orologio intelligente per monitorare attività fisica e notifiche.',
+        89.90,
+        'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600',
+        15
+      ],
+      [
+        'Zaino Urban',
+        'Zaino moderno per lavoro, studio e tempo libero.',
+        39.90,
+        'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600',
+        30
+      ],
+      [
+        'Tastiera Meccanica',
+        'Tastiera meccanica compatta con retroilluminazione.',
+        74.90,
+        'https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=600',
+        10
+      ]
+    ];
+
+    for (const product of products) {
+      insertProduct.run(...product);
+    }
+  }
+}
+
+seed();
+
+module.exports = db;

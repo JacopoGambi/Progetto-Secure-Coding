@@ -1,0 +1,22 @@
+<%- include('partials/header') %>
+
+<section class="form-box">
+  <h1>Registrazione</h1>
+
+  <form method="POST" action="/register">
+    <label>Username</label>
+    <input name="username" required minlength="3" maxlength="30">
+
+    <label>Email</label>
+    <input type="email" name="email" required>
+
+    <label>Password</label>
+    <input type="password" name="password" required minlength="8">
+
+    <button class="btn full">Crea account</button>
+  </form>
+
+  <p>Hai già un account? <a href="/login">Accedi</a></p>
+</section>
+
+<%- include('partials/footer') %>

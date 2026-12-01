@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+
+<h1><%= product ? 'Modifica prodotto' : 'Nuovo prodotto' %></h1>
+
+<section class="form-box">
+  <form action="/admin/products" method="POST" enctype="multipart/form-data">
+
+    <% if (product) { %>
+      <input type="hidden" name="id" value="<%= product.id %>">
+    <% } %>
+
+    <label>Nome</label>
+    <input name="name" required maxlength="120" value="<%= product ? product.name : '' %>">
+
+    <label>Descrizione</label>
+    <textarea name="description" required maxlength="5000"><%= product ? product.description : '' %></textarea>
+
+    <label>Prezzo (€)</label>
+    <input type="number" name="price" step="0.01" min="0" required value="<%= product ? product.price : '' %>">
+
+    <label>Disponibilità</label>
+    <input type="number" name="stock" min="0" step="1" required value="<%= product ? product.stock : 0 %>">
+
+    <label>Carica immagine</label>
+    <input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/gif">
+
+    <label>Oppure URL immagine</label>
+    <input type="url" name="image_url" value="<%= product && product.image.startsWith('http') ? product.image : '' %>">
+
+    <% if (product && product.image) { %>
+      <p>Immagine attuale:</p>
+      <img class="preview" src="<%= product.image %>" alt="Prodotto">
+    <% } %>
+
+    <button class="btn full">Salva prodotto</button>
+  </form>
+</section>
+
+<a href="/admin">Torna al pannello</a>
+
+<%- include('../partials/footer') %>

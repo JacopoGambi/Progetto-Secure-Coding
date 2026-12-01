@@ -1,0 +1,94 @@
+<%- include('../partials/header') %>
+
+<h1>Pannello amministratore</h1>
+
+<section>
+  <div class="admin-heading">
+    <h2>Prodotti</h2>
+    <a href="/admin/products/new" class="btn">Aggiungi prodotto</a>
+  </div>
+
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Nome</th>
+        <th>Prezzo</th>
+        <th>Stock</th>
+        <th>Azioni</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <% products.forEach(product => { %>
+        <tr>
+          <td><%= product.id %></td>
+          <td><%= product.name %></td>
+          <td>€ <%= product.price.toFixed(2) %></td>
+          <td><%= product.stock %></td>
+          <td>
+            <a href="/admin/products/<%= product.id %>/edit">Modifica</a>
+
+            <form
+              action="/admin/products/<%= product.id %>/delete"
+              method="POST"
+              class="inline"
+              onsubmit="return confirm('Eliminare questo prodotto?')"
+            >
+              <button class="btn btn-small btn-danger">Elimina</button>
+            </form>
+          </td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="admin-heading">
+    <h2>Utenti</h2>
+    <a href="/admin/users" class="btn">Gestisci utenti</a>
+  </div>
+
+  <p>Utenti registrati: <strong><%= users.length %></strong></p>
+</section>
+
+<section>
+  <h2>Tutti gli ordini</h2>
+
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Utente</th>
+        <th>Prodotto</th>
+        <th>Quantità</th>
+        <th>Totale</th>
+        <th>Stato</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <% orders.forEach(order => { %>
+        <tr>
+          <td>#<%= order.id %></td>
+          <td><%= order.username %></td>
+          <td><%= order.product_name %></td>
+          <td><%= order.quantity %></td>
+          <td>€ <%= order.total.toFixed(2) %></td>
+          <td><%= order.status %></td>
+        </tr>
+      <% }) %>
+
+      <% if (!orders.length) { %>
+        <tr><td colspan="6">Nessun ordine.</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

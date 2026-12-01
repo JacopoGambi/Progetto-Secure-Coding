@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShopLab</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="navbar">
+  <a class="brand" href="/">ShopLab</a>
+  <nav>
+    <a href="/">Catalogo</a>
+    <% if (user) { %>
+      <a href="/orders">I miei ordini</a>
+      <a href="/profile">Profilo</a>
+      <% if (user.role === 'admin') { %>
+        <a href="/admin">Admin</a>
+      <% } %>
+      <span class="username"><%= user.username %></span>
+      <form action="/logout" method="POST" class="inline">
+        <button class="btn btn-small btn-danger">Logout</button>
+      </form>
+    <% } else { %>
+      <a href="/login">Login</a>
+      <a href="/register">Registrati</a>
+    <% } %>
+  </nav>
+</header>
+
+<main class="container">
+  <% if (message) { %>
+    <div class="notice"><%= message %></div>
+  <% } %>
+</main>

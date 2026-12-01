@@ -1,0 +1,93 @@
+<%- include('partials/header') %>
+
+<div class="product-detail">
+  <div>
+    <% if (product.image) { %>
+      <img class="product-image" src="<%= product.image %>" alt="<%= product.name %>">
+    <% } %>
+  </div>
+
+  <div>
+    <h1><%= product.name %></h1>
+
+    <p><%= product.description %></p>
+
+    <h2 class="price">€ <%= product.price.toFixed(2) %></h2>
+
+    <p>Disponibilità: <%= product.stock %></p>
+
+    <% if (user && product.stock > 0) { %>
+      <form action="/orders" method="POST">
+        <input type="hidden" name="product_id" value="<%= product.id %>">
+
+        <label>Quantità</label>
+        <input
+          type="number"
+          name="quantity"
+          min="1"
+          max="<%= Math.min(product.stock, 99) %>"
+          value="1"
+          required
+        >
+
+        <button class="btn">Ordina</button>
+      </form>
+    <% } else if (!user) { %>
+      <p><a href="/login">Accedi</a> per acquistare.</p>
+    <% } else { %>
+      <p>Prodotto esaurito.</p>
+    <% } %>
+  </div>
+</div>
+
+<hr>
+
+<h2>Recensioni</h2>
+
+<% if (user) { %>
+  <section class="form-box">
+    <h3>Lascia una recensione</h3>
+
+    <% if (existingReview) { %>
+      <p>Hai già recensito questo prodotto. Puoi aggiornare la recensione.</p>
+    <% } %>
+
+    <form method="POST" action="/products/<%= product.id %>/reviews">
+      <label>Voto</label>
+
+      <select name="rating" required>
+        <% for (let i = 5; i >= 1; i--) { %>
+          <option value="<%= i %>"
+            <%= existingReview && existingReview.rating === i ? 'selected' : '' %>>
+            <%= i %> stelle
+          </option>
+        <% } %>
+      </select>
+
+      <label>Commento</label>
+
+      <textarea name="comment" required maxlength="1000"><%= existingReview ? existingReview.comment : '' %></textarea>
+
+      <button class="btn">Pubblica recensione</button>
+    </form>
+  </section>
+<% } else { %>
+  <p><a href="/login">Accedi</a> per lasciare una recensione.</p>
+<% } %>
+
+<div class="reviews">
+  <% reviews.forEach(review => { %>
+    <article class="review">
+      <strong><%= review.username %></strong>
+      <span class="stars"><%= '★'.repeat(review.rating) %><%= '☆'.repeat(5-review.rating) %></span>
+      <p><%= review.comment %></p>
+      <small><%= review.created_at %></small>
+    </article>
+  <% }) %>
+
+  <% if (reviews.length === 0) { %>
+    <p>Non ci sono ancora recensioni.</p>
+  <% } %>
+</div>
+
+<%- include('partials/footer') %>

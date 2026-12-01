@@ -1,0 +1,42 @@
+<%- include('partials/header') %>
+
+<h1>Ordine #<%= order.id %></h1>
+
+<section class="card order-card">
+  <% if (order.image) { %>
+    <img src="<%= order.image %>" alt="<%= order.name %>">
+  <% } %>
+
+  <h2><%= order.name %></h2>
+
+  <p>Quantità: <%= order.quantity %></p>
+
+  <p>Totale: € <%= order.total.toFixed(2) %></p>
+
+  <p>Data: <%= order.created_at %></p>
+
+  <p>
+    Stato:
+    <span class="status <%= order.status %>">
+      <%= order.status %>
+    </span>
+  </p>
+
+  <% if (order.payment_reference) { %>
+    <p>Riferimento pagamento: <%= order.payment_reference %></p>
+  <% } %>
+
+  <% if (order.status === 'pending') { %>
+    <form method="POST" action="/orders/<%= order.id %>/pay">
+      <button class="btn">Conferma e paga</button>
+    </form>
+
+    <form method="POST" action="/orders/<%= order.id %>/cancel">
+      <button class="btn btn-danger">Annulla ordine</button>
+    </form>
+  <% } %>
+</section>
+
+<a href="/orders">Torna ai miei ordini</a>
+
+<%- include('partials/footer') %>

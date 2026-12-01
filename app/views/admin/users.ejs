@@ -1,0 +1,48 @@
+<%- include('../partials/header') %>
+
+<h1>Gestione utenti</h1>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>Username</th>
+      <th>Email</th>
+      <th>Ruolo</th>
+      <th>Modifica ruolo</th>
+    </tr>
+  </thead>
+
+  <tbody>
+    <% users.forEach(item => { %>
+      <tr>
+        <td><%= item.id %></td>
+        <td><%= item.username %></td>
+        <td><%= item.email %></td>
+        <td><%= item.role %></td>
+
+        <td>
+          <form action="/admin/users/<%= item.id %>/role" method="POST">
+            <select name="role">
+              <option value="user" <%= item.role === 'user' ? 'selected' : '' %>>
+                User
+              </option>
+
+              <option value="admin" <%= item.role === 'admin' ? 'selected' : '' %>>
+                Admin
+              </option>
+            </select>
+
+            <button class="btn btn-small">Aggiorna</button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table>
+</div>
+
+<a href="/admin">Torna al pannello</a>
+
+<%- include('../partials/footer') %>
