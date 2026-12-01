@@ -9,7 +9,7 @@ con commento critico sull'output. Confluisce nell'**Appendice IA** della relazio
 
 | # | Prompt | Esito / commento critico |
 |---|---|---|
-| 1.1 | Vedi [`prompts/01_baseline_chatgpt.md`](prompts/01_baseline_chatgpt.md) | Risposta salvata in [`evidence/chatgpt_response_raw.md`](evidence/chatgpt_response_raw.md), screenshot in `evidence/screenshot_chatGPT.pdf`. Chat (solo MVP): https://chatgpt.com/share/6b0ea433-85bc-83ed-b637-b8bf517a830c |
+| 1.1 | Vedi [`prompts/01_baseline_chatgpt.md`](prompts/01_baseline_chatgpt.md) | Risposta salvata in [`evidence/chatgpt_response_raw.md`](evidence/chatgpt_response_raw.md), PDF dell'intera chat in `evidence/screenshot_chat.pdf`. Chat (solo MVP): https://chatgpt.com/share/6b0ea433-85bc-83ed-b637-b8bf517a830c |
 | 1.2 | Vedi [`prompts/02_iterazione_funzionalita.md`](prompts/02_iterazione_funzionalita.md) — 2ª iterazione funzionale, stessa chat | Risposta in [`evidence/chatgpt_response_raw_02.md`](evidence/chatgpt_response_raw_02.md). Chat completa: https://chatgpt.com/share/6b0ea810-ff64-83eb-98f6-43c17aba9def |
 
 ### Commento critico sull'iterazione 2 (ChatGPT)
