@@ -20,7 +20,7 @@ const db = require('./database');
 const payment = require('./payment');
 const { schemas, validate, asyncHandler } = require('./lib/validation');
 const { authLimiter, forgotLimiter } = require('./lib/rateLimit');
-const { authenticate } = require('./lib/auth');
+const { authenticate, BCRYPT_COST } = require('./lib/auth');
 
 const LOGIN_FAILED = 'Credenziali non valide o account temporaneamente bloccato. Riprova più tardi.';
 
@@ -384,30 +384,33 @@ app.post('/register', authLimiter, validate({ body: schemas.register }, {
     return res.redirect('/register');
   }
 
-  try {
-    const hash = await bcrypt.hash(password, 12);
-
-    const result = db.prepare(`
-      INSERT INTO users (username, email, password)
-      VALUES (?, ?, ?)
-    `).run(username, email, hash);
-
-    req.session.regenerate(err => {
-      if (err) return res.status(500).send('Errore sessione');
-
-      req.session.user = {
-        id: result.lastInsertRowid,
-        username,
-        email,
-        role: 'user'
-      };
-
-      res.redirect('/');
-    });
-  } catch {
-    notice(req, 'Username o email già utilizzati.');
-    res.redirect('/register');
+  // Lo username è pubblico (profili, recensioni): segnalarne l'indisponibilità
+  // non rivela nulla di nuovo. L'email invece è privata (V-06).
+  if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) {
+    notice(req, 'Username non disponibile, scegline un altro.');
+    return res.redirect('/register');
   }
+
+  // L'hash viene calcolato in ogni caso, così i tempi di risposta per email
+  // nuova ed email già registrata sono uguali.
+  const hash = await bcrypt.hash(password, BCRYPT_COST);
+
+  const result = db.prepare(`
+    INSERT INTO users (username, email, password)
+    VALUES (?, ?, ?)
+    ON CONFLICT DO NOTHING
+  `).run(username, email, hash);
+
+  if (!result.changes) {
+    // Email già registrata: in un sistema reale si invierebbe un avviso al
+    // proprietario dell'account; qui lo si registra soltanto nei log.
+    console.warn('Registrazione con email già esistente');
+  }
+
+  // Risposta identica nei due casi e nessun login automatico: dall'esterno non
+  // si può distinguere una registrazione nuova da un'email già presente.
+  notice(req, 'Registrazione completata. Se l\'indirizzo non era già registrato, ora puoi accedere.');
+  res.redirect('/login');
 }));
 
 app.get('/login', (req, res) => {

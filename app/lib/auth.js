@@ -18,17 +18,25 @@ const db = require('../database');
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
+const BCRYPT_COST = 12;
 
 const now = () => Math.floor(Date.now() / 1000);
+
+// Hash fittizio con lo stesso costo degli hash reali: quando l'utente non
+// esiste (o è bloccato) si esegue comunque una verifica, così il tempo di
+// risposta non rivela se l'account esiste (V-06, CWE-208).
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-constant-time', BCRYPT_COST);
 
 async function authenticate(email, password) {
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
 
   if (!user) {
+    await bcrypt.compare(password, DUMMY_HASH);
     return null;
   }
 
   if (user.locked_until > now()) {
+    await bcrypt.compare(password, DUMMY_HASH);
     console.warn(`Login rifiutato: account ${user.id} bloccato fino a ${user.locked_until}`);
     return null;
   }
@@ -54,4 +62,4 @@ async function authenticate(email, password) {
   return user;
 }
 
-module.exports = { authenticate, MAX_FAILURES, LOCK_MINUTES };
+module.exports = { authenticate, MAX_FAILURES, LOCK_MINUTES, BCRYPT_COST };

@@ -18,7 +18,8 @@ describe('Flussi principali', () => {
       form: { username: 'nuovo_utente', email: 'nuovo@shoplab.local', password: 'UnaPasswordLunga!42' }
     });
     assert.equal(reg.status, 302);
-    assert.equal(reg.headers.get('location'), '/');
+    // Dopo l'intervento 4 la registrazione non effettua il login automatico.
+    assert.ok(['/', '/login'].includes(reg.headers.get('location')));
 
     const c2 = new Client(server);
     const res = await c2.login({ email: 'nuovo@shoplab.local', password: 'UnaPasswordLunga!42' });
