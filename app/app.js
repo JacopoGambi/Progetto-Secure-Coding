@@ -19,6 +19,10 @@ const config = require('./lib/config');
 const db = require('./database');
 const payment = require('./payment');
 const { schemas, validate, asyncHandler } = require('./lib/validation');
+const { authLimiter, forgotLimiter } = require('./lib/rateLimit');
+const { authenticate } = require('./lib/auth');
+
+const LOGIN_FAILED = 'Credenziali non valide o account temporaneamente bloccato. Riprova più tardi.';
 
 const app = express();
 const PORT = config.port;
@@ -369,7 +373,7 @@ app.get('/register', (req, res) => {
   res.render('register');
 });
 
-app.post('/register', validate({ body: schemas.register }, {
+app.post('/register', authLimiter, validate({ body: schemas.register }, {
   redirect: '/register',
   message: 'Controlla i dati inseriti. Username: 3-30 caratteri tra lettere, numeri, "_", "." e "-".'
 }), asyncHandler(async (req, res) => {
@@ -410,21 +414,16 @@ app.get('/login', (req, res) => {
   res.render('login');
 });
 
-app.post('/login', validate({ body: schemas.login }, {
+app.post('/login', authLimiter, validate({ body: schemas.login }, {
   redirect: '/login',
-  message: 'Credenziali non valide.'
+  message: LOGIN_FAILED
 }), asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  const user = db.prepare(
-    'SELECT * FROM users WHERE email = ?'
-  ).get(email);
+  const user = await authenticate(email, password);
 
-  if (
-    !user ||
-    !(await bcrypt.compare(password, user.password))
-  ) {
-    notice(req, 'Credenziali non valide.');
+  if (!user) {
+    notice(req, LOGIN_FAILED);
     return res.redirect('/login');
   }
 
@@ -454,7 +453,11 @@ app.get('/forgot-password', (req, res) => {
   res.render('forgot-password');
 });
 
-app.post('/forgot-password', validate({ body: schemas.forgotPassword }, {
+// Massimo di richieste di reset per account nell'ultima ora (V-07),
+// in aggiunta al rate limit per IP.
+const MAX_RESETS_PER_HOUR = 3;
+
+app.post('/forgot-password', forgotLimiter, validate({ body: schemas.forgotPassword }, {
   redirect: '/forgot-password',
   message: 'Inserisci un indirizzo email valido.'
 }), (req, res) => {
@@ -464,7 +467,20 @@ app.post('/forgot-password', validate({ body: schemas.forgotPassword }, {
     'SELECT id FROM users WHERE email = ?'
   ).get(email);
 
-  if (user) {
+  const recentResets = user
+    ? db.prepare(`
+        SELECT COUNT(*) AS count FROM password_resets
+        WHERE user_id = ? AND created_at > datetime('now', '-1 hour')
+      `).get(user.id).count
+    : 0;
+
+  if (user && recentResets >= MAX_RESETS_PER_HOUR) {
+    console.warn(`Reset password: limite orario raggiunto per l'account ${user.id}`);
+  }
+
+  // La risposta resta identica in tutti i casi: nessuna informazione
+  // sull'esistenza dell'account o sul limite raggiunto.
+  if (user && recentResets < MAX_RESETS_PER_HOUR) {
     const token = createToken();
 
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
@@ -895,17 +911,13 @@ function requireApiAuth(req, res, next) {
 }
 
 // LOGIN API
-app.post('/api/login', validate({ body: schemas.login }), asyncHandler(async (req, res) => {
+app.post('/api/login', authLimiter, validate({ body: schemas.login }), asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  const user = db.prepare(
-    'SELECT * FROM users WHERE email = ?'
-  ).get(email);
+  const user = await authenticate(email, password);
 
-  if (!user || !(await bcrypt.compare(password, user.password))) {
-    return res.status(401).json({
-      error: 'Credenziali non valide'
-    });
+  if (!user) {
+    return res.status(401).json({ error: LOGIN_FAILED });
   }
 
   const token = createToken();

@@ -95,6 +95,19 @@ db.exec(`
     ON password_resets(token_hash);
 `);
 
+// Migrazioni idempotenti: aggiungono le colonne introdotte dall'hardening
+// anche ai database creati dalla versione precedente.
+function addColumnIfMissing(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!columns.some(c => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+// Blocco temporaneo dell'account dopo troppi login falliti (V-03).
+addColumnIfMissing('users', 'failed_logins', 'INTEGER NOT NULL DEFAULT 0');
+addColumnIfMissing('users', 'locked_until', 'INTEGER NOT NULL DEFAULT 0');
+
 function seed() {
   const count = db.prepare(
     'SELECT COUNT(*) AS count FROM users'

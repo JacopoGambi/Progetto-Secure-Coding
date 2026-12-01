@@ -84,18 +84,18 @@ async function startServer(extraEnv = {}) {
   child.stderr.on('data', d => { server.logs += d; });
   child.on('exit', code => { server.exited = true; server.exitCode = code; });
 
-  // Attende che il server risponda (o termini con un errore di avvio).
+  // Attende il messaggio di avvio del PROPRIO processo (o la sua terminazione).
+  // Non basta che la porta risponda: potrebbe rispondere un'istanza precedente
+  // non ancora chiusa, falsando il test.
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     if (server.exited) {
       return server;
     }
-    try {
-      await fetch(server.url + '/', { redirect: 'manual' });
+    if (/ShopLab avviato/.test(server.logs)) {
       return server;
-    } catch {
-      await new Promise(r => setTimeout(r, 150));
     }
+    await new Promise(r => setTimeout(r, 100));
   }
   throw new Error('Il server non si è avviato:\n' + server.logs);
 }
