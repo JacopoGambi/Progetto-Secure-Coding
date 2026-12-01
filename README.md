@@ -17,7 +17,7 @@ Secure Coding. Ogni intervento è versionato in Git.
 |---|---|
 | `app/` | Codice dell'applicazione (baseline → versione sicura, tramite commit) |
 | `docs/THREAT_MODEL.md` | DFD, analisi STRIDE e registro delle vulnerabilità (OWASP Top 10:2025, CWE, CVSS) |
-| `docs/AI_LOG.md` | Registro dei prompt dati a ChatGPT con commento critico |
+| `docs/AI_LOG.md` | Registro dei prompt IA (ChatGPT per la generazione, Claude Code per analisi e hardening) con commento critico |
 | `docs/prompts/` | Prompt usati per generare la baseline |
 | `docs/evidence/` | Risposte grezze dell'IA, output di `npm audit`, risultati dei PoC, log |
 | `poc/` | Proof of Concept riproducibili delle vulnerabilità |
