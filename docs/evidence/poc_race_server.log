@@ -1,0 +1,46 @@
+ShopLab avviato su http://localhost:3000
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+Error: Disponibilità o stato ordine modificati.
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:802:15
+    at sqliteTransaction (C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\node_modules\better-sqlite3\lib\methods\transaction.js:65:24)
+    at C:\Users\jacop\Desktop\Laboratorio di Sicurezza e Privacy\Progetto_Secure_Coding\app\app.js:818:5
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)

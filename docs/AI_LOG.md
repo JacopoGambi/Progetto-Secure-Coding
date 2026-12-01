@@ -23,17 +23,24 @@ su `/forgot-password`, allow-list sui campi di `PUT /api/profile`, allow-list su
 Ma ha introdotto **nuove vulnerabilità** (tutte verificate con PoC — vedi `poc/run_poc.sh` ed
 `evidence/poc_results.txt`), e ne ha lasciate altre della baseline:
 
-**Nuove (introdotte dall'iterazione 2):**
-- **DoS da type confusion (3 endpoint non o poco autenticati)**: `email`/`password`/`token` passati a
-  `bcrypt.compare` o a `marked` senza controllo di tipo. `{"email":1}` su `/api/login`, `password[a]=1`
-  su `/login` e su `/reset-password` fanno **crashare l'intero processo** (eccezione non gestita) → l'app
-  va giù con **una sola richiesta anonima**. È l'errore più grave e nasce dal nuovo codice.
+**Nuove o estese dall'iterazione 2:**
+- **DoS da type confusion esteso a nuovi endpoint**: il difetto esisteva già in `v0` (`/login` e
+  `/register`, handler `async` che chiamano `.trim()` su input non tipizzati). L'iterazione 2 lo ha
+  replicato nel nuovo codice: `{"email":1}` su `/api/login` e `password[a]=1` su `/reset-password` fanno
+  **crashare l'intero processo** (eccezione non gestita in un handler `async` di Express 4). In totale 4
+  endpoint, e basta **una sola richiesta anonima** per mandare giù l'app. L'IA ha ripetuto lo stesso pattern
+  difettoso invece di correggerlo.
 - **Superficie SSRF**: `downloadRemoteImage` esegue richieste verso URL forniti dall'utente. I controlli
   ci sono ma restano aggirabili (DNS rebinding TOCTOU tra `dns.lookup` e `fetch`) e i messaggi d'errore
   distinguono "IP non consentito" da "host inesistente" → oracolo di rete interna.
-- **Token API senza revoca/logout**: validità 30 giorni, nessun endpoint di logout/revoca (`/api/logout` → 404);
-  cambio ruolo non si riflette sui token già emessi.
+- **Token API senza revoca/logout**: validità 30 giorni, nessun endpoint di logout/revoca (`/api/logout` → 404),
+  nessun limite al numero di token per utente.
 - **Nessun rate limit su `/forgot-password`**: 20 richieste = 20 token validi generati.
+- **Regressione sul controllo del segreto di sessione**: in `v0` l'avvio in produzione veniva bloccato anche
+  con il segnaposto `change-this-to-a-long-random-secret`; nell'iterazione 2 il controllo è stato riscritto
+  verificando solo che la variabile esista, quindi il segnaposto pubblico viene accettato.
+- **Race condition nel pagamento**: 10 richieste concorrenti sullo stesso ordine producono 10 addebiti,
+  di cui 9 orfani. L'IA cita la "gestione idempotente" tra le migliorie consigliate, senza implementarla.
 
 **Ereditate dalla baseline e non risolte:** brute force (nessun lockout su `/login` e `/api/login`),
 user enumeration via timing (~81 ms vs ~23 ms) e via messaggio di registrazione, ruolo "stantio" in
@@ -41,10 +48,14 @@ sessione (admin declassato mantiene `/admin`), sessione web non invalidata dopo 
 hardcoded come fallback, header di sicurezza assenti + `X-Powered-By`, upload senza verifica dei magic byte,
 7 vulnerabilità in `npm audit` (1 critical).
 
-**"Allucinazione" di sicurezza più insidiosa:** l'uso di `marked`+`sanitize-html` è presentato come
-protezione anti-XSS completa, ma il rendering del Markdown apre il DoS da type confusion e, soprattutto,
-dà un **falso senso di sicurezza**: la sanificazione va verificata (tag/attributi ammessi, `javascript:` nei
-link, `target=_blank` senza `rel=noopener`). Da validare in fase di analisi, non da dare per acquisito.
+**Controlli dichiarati dall'IA e verificati:** la sanificazione Markdown (`marked` + `sanitize-html`) è
+stata testata con payload XSS (`javascript:` anche offuscato, `onerror`, `<svg onload>`): regge, e i link
+ricevono `rel="noopener noreferrer"`. Anche anti-IDOR, anti mass-assignment, `ORDER BY` in allow-list e
+autorizzazione verticale sono stati confermati (`evidence/controlli_verificati.txt`). Le affermazioni
+dell'IA sulla sicurezza vanno comunque verificate una per una: in questa stessa risposta, accanto a
+controlli corretti, ci sono una regressione (segreto di sessione), un DoS replicato e un commento di codice
+fuorviante ("Aggiorna i ruoli delle sessioni API al successivo login", mentre il problema reale riguarda le
+sessioni web, che conservano il ruolo vecchio).
 
 ### Commento critico sulla baseline generata (ChatGPT)
 
@@ -60,6 +71,9 @@ cookie `HttpOnly` + `SameSite=Lax`, messaggio di login generico.
 - User enumeration via timing: ~86 ms per email esistente vs ~20 ms per email inesistente
   (bcrypt eseguito solo se l'utente esiste) e via messaggio in registrazione.
 - Ruolo memorizzato in sessione al login e mai riverificato: un admin declassato mantiene l'accesso a `/admin`.
+- DoS: `email[a]=1` su `/login` o `username[a]=1` su `/register` fanno crashare il processo (`.trim()` su un
+  oggetto dentro un handler `async`, eccezione non gestita). Rilevato in fase di analisi, rieseguendo il test
+  sulla `v0`.
 - Segreti hardcoded come fallback (`SESSION_SECRET`, `PAYMENT_API_KEY`, password admin `Admin123!`).
 - Nessun header di sicurezza (CSP, X-Frame-Options, HSTS), `X-Powered-By: Express` esposto, nessun token CSRF.
 - Dipendenze: `npm audit` → 7 vulnerabilità (1 critical, 4 high) tramite `connect-sqlite3` → `sqlite3` → `node-gyp` → `tar`.

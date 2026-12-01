@@ -11,8 +11,8 @@
 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 401 
    (nessun 429 / lockout)
 ### PoC-05 User enumeration via timing (/login, media 15 richieste)
-   mario@shoplab.local    80.8 ms
-   nobody@nowhere.it      23.0 ms
+   mario@shoplab.local    82.2 ms
+   nobody@nowhere.it      22.2 ms
 ### PoC-06 User enumeration via messaggio di registrazione
    messaggio: Username o email già utilizzati.
 ### PoC-07 Privilegio stantio: admin declassato mantiene /admin
@@ -35,11 +35,20 @@
    X-Content-Type-Options: ASSENTE
    X-Powered-By: Express
 ### PoC-12 Upload: contenuto non verificato (testo con MIME image/png accettato)
-   salvato: /uploads/1796123459241-34509a6b-0517-40a0-971b-6f1d359bba98.png
+   salvato: /uploads/1796127647707-22a0d899-fd9a-4a8b-b030-111559714608.png
    content-type servito: image/png | corpo: SHOPLAB-POC: file di testo, non una immagine
 ### PoC-13 Information disclosure nei messaggi d'errore (oracolo SSRF)
-   http://127.0.0.1:3000/       ->    http://10.0.0.1/             ->    http://nonexistent.invalid/  -> ### PoC-14 SSRF via DNS rebinding (TOCTOU tra dns.lookup e fetch)
+   http://127.0.0.1:3000/       -> Errore immagine: Indirizzo di rete non consentito
+   http://10.0.0.1/             -> Errore immagine: Indirizzo di rete non consentito
+   http://nonexistent.invalid/  -> Errore immagine: getaddrinfo ENOTFOUND nonexistent.invalid
+### PoC-14 SSRF via DNS rebinding (TOCTOU tra dns.lookup e fetch)
    host 7f000001.08080808.rbndr.us alterna 127.0.0.1 / 8.8.8.8: vedi analisi nel THREAT_MODEL
 ### PoC-15 Rate limiting assente su /forgot-password (spam di token)
 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 302 
    token generati nel log: 22
+### PoC-16 Race condition sul pagamento: 10 richieste concorrenti sullo stesso ordine
+   ordine #1: 10 richieste di pagamento inviate in parallelo
+   addebiti eseguiti presso il provider ma scartati dalla transazione: 9 (doppio addebito)
+### PoC-17 DoS: type confusion su /register (username[a]=1)
+   server CRASHATO
+   [server giù -> riavvio]

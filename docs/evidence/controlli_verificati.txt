@@ -1,0 +1,9 @@
+IDOR web  mario GET /orders/1 (di giulia)        -> 404
+IDOR web  mario POST /orders/1/cancel            -> 302 (redirect; ordine resta: pending)
+IDOR api  mario GET /api/orders/1                -> 404
+Mass assignment PUT /api/profile {"role":"admin"}  -> 400
+Verticale mario GET /admin                         -> 403
+Verticale mario POST /admin/users/2/role           -> 403
+SQLi ricerca q=' OR 1=1--                          -> nessun risultato (parametrizzata)
+ORDER BY sort=(SELECT password FROM users)         -> 200 (ignorato, allow-list)
+register username[a]=1 -> server CRASHATO
