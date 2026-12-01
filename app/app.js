@@ -99,8 +99,29 @@ function renderMarkdown(value) {
   });
 }
 
+// Utente corrente ricaricato dal database a ogni richiesta (V-04, V-05).
+// La sessione contiene solo l'id e la versione: ruolo e dati non vengono più
+// copiati nella sessione, quindi un cambio di ruolo ha effetto immediato.
+// Se la versione non coincide (es. password reimpostata) la sessione è revocata.
+const loadUserStmt = db.prepare(
+  'SELECT id, username, email, role, session_version FROM users WHERE id = ?'
+);
+
 app.use((req, res, next) => {
-  res.locals.user = req.session.user || null;
+  req.user = null;
+  const auth = req.session.auth;
+
+  if (auth) {
+    const user = loadUserStmt.get(auth.userId);
+    if (user && user.session_version === auth.version) {
+      req.user = { id: user.id, username: user.username, email: user.email, role: user.role };
+    } else {
+      delete req.session.auth;
+      console.warn(`Sessione revocata per l'utente ${auth.userId}`);
+    }
+  }
+
+  res.locals.user = req.user;
   res.locals.message = req.session.message || null;
   res.locals.markdown = renderMarkdown;
 
@@ -113,7 +134,7 @@ function notice(req, message) {
 }
 
 function requireAuth(req, res, next) {
-  if (!req.session.user) {
+  if (!req.user) {
     notice(req, 'Effettua il login per continuare.');
     return res.redirect('/login');
   }
@@ -122,7 +143,7 @@ function requireAuth(req, res, next) {
 }
 
 function requireAdmin(req, res, next) {
-  if (!req.session.user || req.session.user.role !== 'admin') {
+  if (!req.user || req.user.role !== 'admin') {
     return res.status(403).send('Accesso non autorizzato');
   }
 
@@ -434,12 +455,8 @@ app.post('/login', authLimiter, validate({ body: schemas.login }, {
   req.session.regenerate(err => {
     if (err) return res.status(500).send('Errore sessione');
 
-    req.session.user = {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      role: user.role
-    };
+    // Solo identificativo e versione: il ruolo si legge sempre dal database.
+    req.session.auth = { userId: user.id, version: user.session_version };
 
     res.redirect('/');
   });
@@ -565,8 +582,10 @@ app.post('/reset-password', validate({ body: schemas.resetBody }), asyncHandler(
 
     if (!current) throw new Error('Token già utilizzato');
 
+    // L'incremento di session_version invalida tutte le sessioni web già
+    // aperte per questo account, comprese quelle di un eventuale attaccante (V-05).
     db.prepare(
-      'UPDATE users SET password = ? WHERE id = ?'
+      'UPDATE users SET password = ?, session_version = session_version + 1 WHERE id = ?'
     ).run(passwordHash, reset.user_id);
 
     db.prepare(`
@@ -644,11 +663,11 @@ app.get('/products/:id', validate({ params: schemas.idParam }), (req, res) => {
     ORDER BY reviews.id DESC
   `).all(product.id);
 
-  const existingReview = req.session.user
+  const existingReview = req.user
     ? db.prepare(`
         SELECT * FROM reviews
         WHERE product_id = ? AND user_id = ?
-      `).get(product.id, req.session.user.id)
+      `).get(product.id, req.user.id)
     : null;
 
   res.render('product', {
@@ -683,7 +702,7 @@ app.post('/products/:id/reviews', requireAuth,
       rating = excluded.rating,
       comment = excluded.comment,
       created_at = CURRENT_TIMESTAMP
-  `).run(req.session.user.id, product.id, rating, comment);
+  `).run(req.user.id, product.id, rating, comment);
 
   notice(req, 'Recensione salvata.');
   res.redirect(`/products/${product.id}`);
@@ -712,7 +731,7 @@ app.post('/orders', requireAuth, validate({ body: schemas.newOrder }, {
     INSERT INTO orders (user_id, product_id, quantity, total)
     VALUES (?, ?, ?, ?)
   `).run(
-    req.session.user.id,
+    req.user.id,
     product.id,
     quantity,
     Number((product.price * quantity).toFixed(2))
@@ -728,7 +747,7 @@ app.get('/orders', requireAuth, (req, res) => {
     JOIN products ON products.id = orders.product_id
     WHERE orders.user_id = ?
     ORDER BY orders.id DESC
-  `).all(req.session.user.id);
+  `).all(req.user.id);
 
   res.render('orders', { orders });
 });
@@ -739,7 +758,7 @@ app.get('/orders/:id', requireAuth, validate({ params: schemas.idParam }), (req,
     FROM orders
     JOIN products ON products.id = orders.product_id
     WHERE orders.id = ? AND orders.user_id = ?
-  `).get(req.params.id, req.session.user.id);
+  `).get(req.params.id, req.user.id);
 
   if (!order) return res.status(404).send('Ordine non trovato');
 
@@ -752,7 +771,7 @@ app.post('/orders/:id/pay', requireAuth, validate({ params: schemas.idParam }), 
     FROM orders
     JOIN users ON users.id = orders.user_id
     WHERE orders.id = ? AND orders.user_id = ?
-  `).get(req.params.id, req.session.user.id);
+  `).get(req.params.id, req.user.id);
 
   if (!order) return res.status(404).send('Ordine non trovato');
 
@@ -815,7 +834,7 @@ app.post('/orders/:id/cancel', requireAuth, validate({ params: schemas.idParam }
     UPDATE orders
     SET status = 'cancelled'
     WHERE id = ? AND user_id = ? AND status = 'pending'
-  `).run(req.params.id, req.session.user.id);
+  `).run(req.params.id, req.user.id);
 
   if (!result.changes) {
     notice(req, 'Ordine non annullabile.');
@@ -833,7 +852,7 @@ app.post('/orders/:id/cancel', requireAuth, validate({ params: schemas.idParam }
 app.get('/profile', requireAuth, (req, res) => {
   const profile = db.prepare(
     'SELECT * FROM users WHERE id = ?'
-  ).get(req.session.user.id);
+  ).get(req.user.id);
 
   res.render('profile', { profile });
 });
@@ -847,7 +866,7 @@ app.post('/profile', requireAuth, upload.single('avatar'), validate({ body: sche
 
     let avatar = db.prepare(
       'SELECT avatar FROM users WHERE id = ?'
-    ).get(req.session.user.id).avatar;
+    ).get(req.user.id).avatar;
 
     if (req.file) {
       avatar = `/uploads/${req.file.filename}`;
@@ -858,7 +877,7 @@ app.post('/profile', requireAuth, upload.single('avatar'), validate({ body: sche
     db.prepare(`
       UPDATE users SET bio = ?, avatar = ?
       WHERE id = ?
-    `).run(bio, avatar, req.session.user.id);
+    `).run(bio, avatar, req.user.id);
 
     notice(req, 'Profilo aggiornato.');
   } catch (error) {
@@ -1192,7 +1211,7 @@ app.post('/admin/users/:id/role', requireAdmin,
   const { role } = req.body;
   const { id } = req.params;
 
-  if (id === req.session.user.id && role !== 'admin') {
+  if (id === req.user.id && role !== 'admin') {
     notice(req, 'Non puoi rimuovere il tuo ruolo admin.');
     return res.redirect('/admin/users');
   }
@@ -1205,7 +1224,10 @@ app.post('/admin/users/:id/role', requireAdmin,
     return res.status(404).send('Utente non trovato');
   }
 
-  // Aggiorna i ruoli delle sessioni API al successivo login.
+  // Nessun aggiornamento delle sessioni necessario: sia le sessioni web sia i
+  // token API rileggono il ruolo dal database a ogni richiesta (V-04).
+  // Il commento originale dell'IA ("aggiorna i ruoli delle sessioni API al
+  // successivo login") descriveva un comportamento che il codice non aveva.
   notice(req, 'Ruolo aggiornato.');
   res.redirect('/admin/users');
 });

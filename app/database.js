@@ -108,6 +108,10 @@ function addColumnIfMissing(table, column, definition) {
 addColumnIfMissing('users', 'failed_logins', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('users', 'locked_until', 'INTEGER NOT NULL DEFAULT 0');
 
+// Versione delle sessioni: incrementarla revoca tutte le sessioni web
+// dell'utente (es. dopo un reset della password) (V-05).
+addColumnIfMissing('users', 'session_version', 'INTEGER NOT NULL DEFAULT 0');
+
 // Asincrona perché Argon2 non ha un'API sincrona: app.js attende db.ready
 // prima di accettare richieste.
 async function seed() {
