@@ -2,6 +2,7 @@ const Database = require('better-sqlite3');
 const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
+const config = require('./lib/config');
 
 // DATA_DIR permette ai test di usare un database temporaneo isolato.
 const dataDir = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -105,29 +106,28 @@ function seed() {
       VALUES (?, ?, ?, ?)
     `);
 
-    insertUser.run(
-      process.env.ADMIN_USERNAME || 'admin',
-      process.env.ADMIN_EMAIL || 'admin@shoplab.local',
-      bcrypt.hashSync(
-        process.env.ADMIN_PASSWORD || 'Admin123!',
-        10
-      ),
-      'admin'
-    );
+    // Nessuna credenziale di default (V-02): l'admin iniziale viene creato
+    // solo con email e password fornite esplicitamente e sufficientemente robuste.
+    const { admin, demo } = config;
 
-    insertUser.run(
-      'mario',
-      'mario@shoplab.local',
-      bcrypt.hashSync('User123!', 10),
-      'user'
-    );
+    if (!admin.email || admin.password.length < 12) {
+      console.error('Database vuoto: imposta ADMIN_EMAIL e ADMIN_PASSWORD ' +
+        '(almeno 12 caratteri) per creare l\'amministratore iniziale.');
+      process.exit(1);
+    }
 
-    insertUser.run(
-      'giulia',
-      'giulia@shoplab.local',
-      bcrypt.hashSync('User123!', 10),
-      'user'
-    );
+    insertUser.run(admin.username, admin.email.toLowerCase(),
+      bcrypt.hashSync(admin.password, 12), 'admin');
+
+    if (demo.enabled) {
+      if (demo.password.length < 12) {
+        console.error('SEED_DEMO_USERS=true richiede DEMO_USER_PASSWORD (almeno 12 caratteri).');
+        process.exit(1);
+      }
+      const demoHash = bcrypt.hashSync(demo.password, 12);
+      insertUser.run('mario', 'mario@shoplab.local', demoHash, 'user');
+      insertUser.run('giulia', 'giulia@shoplab.local', demoHash, 'user');
+    }
   }
 
   const productsCount = db.prepare(

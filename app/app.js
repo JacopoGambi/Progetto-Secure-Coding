@@ -1,4 +1,5 @@
-require('dotenv').config();
+// ENV_FILE permette ai test di non leggere il .env locale dello sviluppatore.
+require('dotenv').config({ path: process.env.ENV_FILE || '.env' });
 
 const express = require('express');
 const session = require('express-session');
@@ -14,22 +15,16 @@ const ipaddr = require('ipaddr.js');
 const { marked } = require('marked');
 const sanitizeHtml = require('sanitize-html');
 
+const config = require('./lib/config');
 const db = require('./database');
 const payment = require('./payment');
 const { schemas, validate, asyncHandler } = require('./lib/validation');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = config.port;
 
 // Query string "semplice": niente oggetti annidati (?a[b]=1) né parsing di qs (V-17).
 app.set('query parser', 'simple');
-
-if (
-  process.env.NODE_ENV === 'production' &&
-  !process.env.SESSION_SECRET
-) {
-  throw new Error('SESSION_SECRET obbligatorio in produzione');
-}
 
 const uploadDir = path.join(__dirname, 'public', 'uploads');
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -53,7 +48,7 @@ app.use(session({
     db: 'sessions.sqlite',
     dir: db.dataDir
   }),
-  secret: process.env.SESSION_SECRET || 'shoplab-development-secret',
+  secret: config.sessionSecret,
   resave: false,
   saveUninitialized: false,
   cookie: {
@@ -486,8 +481,7 @@ app.post('/forgot-password', validate({ body: schemas.forgotPassword }, {
       VALUES (?, ?, ?)
     `).run(user.id, hashToken(token), expiresAt);
 
-    const baseUrl = process.env.APP_URL ||
-      `http://localhost:${PORT}`;
+    const baseUrl = config.appUrl;
 
     console.log('\n================================');
     console.log('SHOPLAB - PASSWORD RESET');
@@ -1201,13 +1195,20 @@ app.post('/admin/users/:id/role', requireAdmin,
 // PAGAMENTO MOCK
 // --------------------------------------------------
 
-app.post('/mock-payments/charges', (req, res) => {
-  const auth = req.headers.authorization;
-  const expected = `Bearer ${
-    process.env.PAYMENT_API_KEY || 'shoplab-development-key'
-  }`;
+// Confronto a tempo costante: il tempo di risposta non rivela quanti
+// caratteri iniziali della chiave sono corretti (V-21).
+function safeEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
-  if (auth !== expected) {
+// Il provider simulato è montato solo fuori dalla produzione (V-21).
+if (config.payment.mockEnabled) app.post('/mock-payments/charges', (req, res) => {
+  const auth = req.headers.authorization || '';
+  const expected = `Bearer ${config.payment.apiKey}`;
+
+  if (!safeEqual(auth, expected)) {
     return res.status(401).json({
       success: false,
       error: 'API key non valida'

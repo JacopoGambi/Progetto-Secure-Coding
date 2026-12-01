@@ -1,8 +1,8 @@
-const API_URL = process.env.PAYMENT_API_URL ||
-  'http://localhost:3000/mock-payments';
+const config = require('./lib/config');
 
-const API_KEY = process.env.PAYMENT_API_KEY ||
-  'shoplab-development-key';
+// URL e API key arrivano solo dalla configurazione validata: nessun fallback
+// hardcoded (V-09).
+const { apiUrl: API_URL, apiKey: API_KEY } = config.payment;
 
 async function charge({ amount, orderId, email }) {
   const response = await fetch(`${API_URL}/charges`, {

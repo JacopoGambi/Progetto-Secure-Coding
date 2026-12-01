@@ -19,16 +19,21 @@ const net = require('node:net');
 
 const APP_DIR = process.env.APP_DIR || path.join(__dirname, '..');
 
+// La baseline ha le password demo scritte nel codice (User123!): quando i test
+// girano contro di essa (run-against-baseline.sh) si usano quelle.
+const LEGACY = process.env.LEGACY_CREDENTIALS === '1';
+
 // Credenziali usate solo nei test: nessun valore di default è nel codice dell'app.
 const TEST_ENV = {
   NODE_ENV: 'test',
-  SESSION_SECRET: 'test-session-secret-0123456789abcdef0123456789abcdef',
-  PAYMENT_API_KEY: 'test-payment-key-0123456789abcdef',
+  ENV_FILE: path.join(os.tmpdir(), 'shoplab-no-env-file'),
+  SESSION_SECRET: 'a3f1c9e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a3f2e1d0c9b8',
+  PAYMENT_API_KEY: '9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c',
   ADMIN_USERNAME: 'admin',
   ADMIN_EMAIL: 'admin@shoplab.local',
-  ADMIN_PASSWORD: 'Admin123!',
+  ADMIN_PASSWORD: LEGACY ? 'Admin123!' : 'Test-Admin-Passw0rd!42',
   SEED_DEMO_USERS: 'true',
-  DEMO_USER_PASSWORD: 'User123!'
+  DEMO_USER_PASSWORD: LEGACY ? 'User123!' : 'Test-Demo-Passw0rd!42'
 };
 
 const USERS = {
@@ -60,6 +65,10 @@ async function startServer(extraEnv = {}) {
     PAYMENT_API_URL: `http://localhost:${port}/mock-payments`,
     ...extraEnv
   };
+  // null in extraEnv = variabile assente (per i test di configurazione mancante).
+  for (const [k, v] of Object.entries(extraEnv)) {
+    if (v === null) delete env[k];
+  }
 
   const child = spawn(process.execPath, ['app.js'], { cwd: APP_DIR, env });
   const server = {

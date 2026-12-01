@@ -16,6 +16,8 @@ echo "Baseline $REF estratta in $TMP/app"
 # La baseline usa le dipendenze già installate (NODE_PATH come fallback di require).
 export APP_DIR="$TMP/app"
 export NODE_PATH="$APP/node_modules"
+# La baseline ha le password demo hardcoded: i test usano quelle.
+export LEGACY_CREDENTIALS=1
 
 cd "$APP"
 if [ "$#" -gt 0 ]; then

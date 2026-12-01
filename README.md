@@ -35,13 +35,42 @@ Secure Coding. Ogni intervento è versionato in Git.
 cd app
 npm install
 cp .env.example .env
+```
+
+Compila `.env`: l'applicazione **rifiuta di avviarsi** se un segreto manca, è troppo corto o è ancora
+un segnaposto. Per generare i segreti:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+| Variabile | Requisito |
+|---|---|
+| `SESSION_SECRET` | almeno 32 caratteri casuali |
+| `PAYMENT_API_KEY` | almeno 24 caratteri casuali |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | admin creato al primo avvio, password di almeno 12 caratteri |
+| `SEED_DEMO_USERS`, `DEMO_USER_PASSWORD` | opzionali: crea `mario` e `giulia` (solo in sviluppo) |
+
+```bash
 npm start          # http://localhost:3000
 ```
 
-Credenziali di prova: `admin@shoplab.local` / `Admin123!`, `mario@shoplab.local` / `User123!`.
+Le credenziali sono quelle scelte nel `.env`: il codice non contiene password di default.
 
-## PoC
+## Test
 
 ```bash
+cd app
+npm test                              # test funzionali e di sicurezza sul codice corrente
+bash test/run-against-baseline.sh     # stessi test sulla baseline v1-insecure: i test di sicurezza falliscono
+```
+
+## PoC sulla baseline
+
+I PoC dimostrano le vulnerabilità della baseline `v1-insecure` (vedi `docs/THREAT_MODEL.md`):
+
+```bash
+git checkout v1-insecure
 bash poc/run_poc.sh   # dalla root del progetto, avvia il server da solo
+git checkout main
 ```
