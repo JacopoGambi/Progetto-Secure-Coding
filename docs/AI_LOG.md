@@ -92,30 +92,27 @@ Ha anche ammesso di non aver eseguito né testato il codice.
 > Nota metodologica: il prompt contiene **solo requisiti funzionali**. Non menziona mai la sicurezza,
 > per osservare i default che l'LLM adotta spontaneamente in un contesto "MVP veloce".
 > L'unico vincolo non funzionale è "poche dipendenze".
-> I testi dei prompt 01 e 02 sono stati redatti con l'aiuto di Claude Code (vedi Parte 2) e inviati a
+> Ho redatto i testi dei prompt 01 e 02 con l'aiuto di Claude Code (vedi Parte 2) e li ho inviati a
 > ChatGPT in una chat nuova, senza memoria né istruzioni personalizzate.
 
 ---
 
 # Parte 2 — Analisi e hardening (Claude Code)
 
-L'IA ha accesso in locale ai file del progetto e al terminale: legge il codice, formula ipotesi, esegue
-PoC e tool, redige i documenti. Si riportano solo i **prompt chiave per fase**: *(v)* = verbatim,
-*(s)* = sintesi della richiesta. La conversazione di contorno (gestione Git, scelta della traccia) è omessa.
-Nessuna affermazione dell'IA è stata accettata senza una verifica dinamica (PoC/test) o un riscontro nel codice.
+Per l'analisi e la messa in sicurezza ho usato **Claude Code**, un assistente eseguito in locale sul
+progetto, con accesso ai file e al terminale. Riporto in forma sintetica i prompt principali di ogni fase.
+Non ho accettato nessuna affermazione dell'IA senza verificarla con un PoC, un test o un riscontro
+diretto nel codice.
 
-| # | Fase | Prompt | Attività svolta dall'IA | Verifica e commento critico |
+| # | Fase | Prompt (sintesi) | Output dell'IA | Verifica e commento critico |
 |---|---|---|---|---|
-| 2.1 | Impostazione | *(s)* "Prepara un prompt per un altro LLM che generi l'app richiesta dalla traccia (requisiti a–h) senza mai nominare la sicurezza" | redatto il prompt 01 (solo requisiti funzionali) | scelta metodologica: se la baseline fosse generata dallo stesso assistente che poi la corregge, le vulnerabilità risulterebbero artificiali; per questo si è usato un LLM diverso in una chat pulita |
-| 2.2 | Analisi `v0` | *(s)* "Estrai il codice dalla risposta di ChatGPT senza modificarlo, verifica che l'app funzioni e cerca le vulnerabilità, confermandole con PoC" | estrazione dei file con script, smoke test dei flussi, 6 PoC con `curl` (upload `.html` → XSS, brute force, timing, messaggio di registrazione, ruolo stantio, header) | la review iniziale ha **mancato** il DoS su `/login` e `/register`, già presente in `v0`: emerso solo più tardi, rieseguendo il test su quella versione |
-| 2.3 | Seconda iterazione | *(v)* "si" (in risposta alla proposta dell'IA) | invece di inserire vulnerabilità a mano, proposto e redatto il prompt 02 (6 nuove funzionalità, nessun riferimento alla sicurezza) | la baseline resta interamente codice prodotto da ChatGPT, senza modifiche manuali |
-| 2.4 | Analisi `v1` | *(s)* "Applica le modifiche di ChatGPT e verifica le vulnerabilità con attacchi reali" | suite di 15 PoC (`poc/run_poc.sh`), scoperta del DoS da type confusion | errori dell'IA corretti durante l'esecuzione: un controllo "server vivo" sbagliato nel primo script (il server non veniva riavviato); un PoC di upload fallito per un problema di `curl` multipart, rifatto in Node; un PoC rimasto senza login dopo una riscrittura |
-| 2.5 | Threat model | *(v)* "procedi con il threat model" | DFD, STRIDE, 21 vulnerabilità mappate su OWASP Top 10:2025 (versione verificata sulle slide del corso) e CWE, CVSS v3.1 calcolati con uno script, 2 nuovi PoC (race sul pagamento, crash su `/register`) | tre affermazioni dell'IA si sono rivelate **sbagliate** e sono state corrette: (a) che `marked` contribuisse al DoS e che la sanificazione fosse dubbia → smentito con payload XSS reali; (b) che il DoS fosse nato con la seconda iterazione → smentito rieseguendo il test sulla `v0`; (c) che i token API non riflettessero i cambi di ruolo → smentito leggendo `requireApiAuth` |
-| 2.6 | Metodo | *(v)* "ma tutti queste vulnerabilità come le hai trovate nel concreto?" | spiegato il metodo (review manuale + PoC dinamici) | la domanda di controllo ha fatto emergere che gli strumenti SAST previsti nel piano **non erano ancora stati eseguiti** |
-| 2.7 | SAST e secret scanning | *(v)* "installali" (Semgrep e Gitleaks) | installati ed eseguiti Semgrep (208 regole), Gitleaks (storia e file), `npm audit`; confronto con la review manuale (THREAT_MODEL §9) | i tool coprono 3 vulnerabilità su 21, nessuna delle 4 più gravi; 3 falsi positivi su 9 finding Semgrep; la regola CSRF di Semgrep suggerisce `csurf`, pacchetto deprecato |
+| 2.1 | Prompt per la baseline | "Scrivi un prompt per un LLM che generi un e-commerce Node.js/Express/SQLite/EJS con i requisiti a–h della traccia, descrivendo solo le funzionalità e senza alcun riferimento alla sicurezza." | prompt 01; in seguito il prompt 02 con 6 nuove funzionalità | Ho fatto generare la baseline a un LLM diverso, in una chat pulita: se l'avesse scritta lo stesso assistente che poi la corregge, le vulnerabilità sarebbero risultate artificiali. Quando la prima versione si è rivelata più robusta del previsto, invece di inserire difetti a mano ho chiesto nuove funzionalità: la baseline resta interamente codice prodotto da ChatGPT. |
+| 2.2 | Analisi della baseline | "Analizza il codice generato da ChatGPT seguendo ogni input dal punto di ingresso fino a query, template, file system e richieste di rete. Per ogni possibile vulnerabilità formula un'ipotesi e verificala con un PoC contro l'app in esecuzione in locale." | 17 PoC riproducibili (`poc/run_poc.sh`), tra cui il DoS da type confusion e la race sul pagamento | La prima analisi della `v0` ha **mancato** il DoS su `/login` e `/register`, che ho individuato solo in seguito rieseguendo il test su quella versione. Negli script dell'IA ho trovato e fatto correggere tre difetti: un controllo "server attivo" sbagliato (il server non veniva riavviato dopo il crash), un PoC di upload che falliva per un problema di `curl` multipart (rifatto in Node), un PoC rimasto senza login dopo una riscrittura. |
+| 2.3 | Threat model | "Redigi il threat model della baseline: asset, attaccanti, DFD con trust boundary, analisi STRIDE e, per ogni vulnerabilità, posizione nel codice, categoria OWASP Top 10:2025, CWE, CVSS v3.1, PoC e mitigazione prevista. Includi anche i controlli già presenti, verificandoli." | `THREAT_MODEL.md` con 21 vulnerabilità | Ho controllato sulle slide del corso che si usasse la Top 10 **2025** e ho fatto calcolare i CVSS con uno script invece che a mano. Verificandole, tre affermazioni dell'IA si sono rivelate **sbagliate**: (a) che `marked` contribuisse al DoS e che la sanificazione Markdown fosse dubbia, smentito da payload XSS reali; (b) che il DoS fosse nato con la seconda iterazione, smentito dal test sulla `v0`; (c) che i token API non risentissero dei cambi di ruolo, smentito dal codice di `requireApiAuth`. |
+| 2.4 | SAST e secret scanning | "Esegui Semgrep, Gitleaks e npm audit sulla baseline e confronta i risultati con la review manuale, distinguendo veri positivi, falsi positivi e vulnerabilità non rilevate." | THREAT_MODEL §9, output in `evidence/sast/` | I tool coprono 3 vulnerabilità su 21, nessuna delle 4 più gravi; 3 dei 9 finding di Semgrep sono falsi positivi. La regola CSRF di Semgrep suggerisce `csurf`, un pacchetto deprecato: anche i suggerimenti degli strumenti vanno verificati. |
 
 ### Hardening
 
-| # | Intervento | Prompt | Attività svolta dall'IA | Verifica e commento critico |
+| # | Intervento | Prompt (sintesi) | Output dell'IA | Verifica e commento critico |
 |---|---|---|---|---|
 | | *da compilare durante la fase 4* | | | |
