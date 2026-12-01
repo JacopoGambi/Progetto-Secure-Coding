@@ -4,7 +4,6 @@ require('dotenv').config({ path: process.env.ENV_FILE || '.env' });
 const express = require('express');
 const session = require('express-session');
 const SQLiteStore = require('connect-sqlite3')(session);
-const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -20,7 +19,8 @@ const db = require('./database');
 const payment = require('./payment');
 const { schemas, validate, asyncHandler } = require('./lib/validation');
 const { authLimiter, forgotLimiter } = require('./lib/rateLimit');
-const { authenticate, BCRYPT_COST } = require('./lib/auth');
+const { authenticate } = require('./lib/auth');
+const { validatePassword, hashPassword } = require('./lib/passwords');
 
 const LOGIN_FAILED = 'Credenziali non valide o account temporaneamente bloccato. Riprova più tardi.';
 
@@ -379,8 +379,9 @@ app.post('/register', authLimiter, validate({ body: schemas.register }, {
 }), asyncHandler(async (req, res) => {
   const { username, email, password } = req.body;
 
-  if (password.length < 8 || password.length > 128) {
-    notice(req, 'Controlla i dati inseriti. Password minima: 8 caratteri.');
+  const passwordError = validatePassword(password, { username, email });
+  if (passwordError) {
+    notice(req, passwordError);
     return res.redirect('/register');
   }
 
@@ -393,7 +394,7 @@ app.post('/register', authLimiter, validate({ body: schemas.register }, {
 
   // L'hash viene calcolato in ogni caso, così i tempi di risposta per email
   // nuova ed email già registrata sono uguali.
-  const hash = await bcrypt.hash(password, BCRYPT_COST);
+  const hash = await hashPassword(password);
 
   const result = db.prepare(`
     INSERT INTO users (username, email, password)
@@ -533,15 +534,10 @@ app.get('/reset-password', validate({ query: schemas.resetQuery }), (req, res) =
 app.post('/reset-password', validate({ body: schemas.resetBody }), asyncHandler(async (req, res) => {
   const { token, password } = req.body;
 
-  if (password.length < 8 || password.length > 128) {
-    notice(req, 'Password non valida. Minimo 8 caratteri.');
-    return res.redirect(
-      `/reset-password?token=${encodeURIComponent(token)}`
-    );
-  }
-
   const reset = db.prepare(`
-    SELECT * FROM password_resets
+    SELECT password_resets.*, users.username, users.email
+    FROM password_resets
+    JOIN users ON users.id = password_resets.user_id
     WHERE token_hash = ?
       AND used = 0
       AND expires_at > ?
@@ -551,7 +547,15 @@ app.post('/reset-password', validate({ body: schemas.resetBody }), asyncHandler(
     return res.status(400).send('Link scaduto o non valido');
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordError = validatePassword(password, {
+    username: reset.username, email: reset.email
+  });
+  if (passwordError) {
+    notice(req, passwordError);
+    return res.redirect(`/reset-password?token=${encodeURIComponent(token)}`);
+  }
+
+  const passwordHash = await hashPassword(password);
 
   const update = db.transaction(() => {
     const current = db.prepare(`
@@ -1296,6 +1300,9 @@ app.use((err, req, res, next) => {
     .send(isClientError ? 'Richiesta non valida' : 'Errore interno del server');
 });
 
-app.listen(PORT, () => {
-  console.log(`ShopLab avviato su http://localhost:${PORT}`);
+// Si accettano richieste solo dopo che il database è pronto (seed asincrono).
+db.ready.then(() => {
+  app.listen(PORT, () => {
+    console.log(`ShopLab avviato su http://localhost:${PORT}`);
+  });
 });

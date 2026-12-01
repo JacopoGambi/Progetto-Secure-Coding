@@ -12,6 +12,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "argon2": "^0.45.2",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^11.8.1",
     "connect-sqlite3": "^0.9.15",

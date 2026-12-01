@@ -1,8 +1,8 @@
 const Database = require('better-sqlite3');
-const bcrypt = require('bcryptjs');
 const fs = require('fs');
 const path = require('path');
 const config = require('./lib/config');
+const { validatePassword, hashPassword } = require('./lib/passwords');
 
 // DATA_DIR permette ai test di usare un database temporaneo isolato.
 const dataDir = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -108,7 +108,9 @@ function addColumnIfMissing(table, column, definition) {
 addColumnIfMissing('users', 'failed_logins', 'INTEGER NOT NULL DEFAULT 0');
 addColumnIfMissing('users', 'locked_until', 'INTEGER NOT NULL DEFAULT 0');
 
-function seed() {
+// Asincrona perché Argon2 non ha un'API sincrona: app.js attende db.ready
+// prima di accettare richieste.
+async function seed() {
   const count = db.prepare(
     'SELECT COUNT(*) AS count FROM users'
   ).get();
@@ -123,21 +125,23 @@ function seed() {
     // solo con email e password fornite esplicitamente e sufficientemente robuste.
     const { admin, demo } = config;
 
-    if (!admin.email || admin.password.length < 12) {
-      console.error('Database vuoto: imposta ADMIN_EMAIL e ADMIN_PASSWORD ' +
-        '(almeno 12 caratteri) per creare l\'amministratore iniziale.');
+    const adminError = validatePassword(admin.password);
+    if (!admin.email || adminError) {
+      console.error('Database vuoto: imposta ADMIN_EMAIL e una ADMIN_PASSWORD robusta ' +
+        `per creare l'amministratore iniziale. ${adminError || ''}`);
       process.exit(1);
     }
 
     insertUser.run(admin.username, admin.email.toLowerCase(),
-      bcrypt.hashSync(admin.password, 12), 'admin');
+      await hashPassword(admin.password), 'admin');
 
     if (demo.enabled) {
-      if (demo.password.length < 12) {
-        console.error('SEED_DEMO_USERS=true richiede DEMO_USER_PASSWORD (almeno 12 caratteri).');
+      const demoError = validatePassword(demo.password);
+      if (demoError) {
+        console.error(`SEED_DEMO_USERS=true richiede una DEMO_USER_PASSWORD robusta. ${demoError}`);
         process.exit(1);
       }
-      const demoHash = bcrypt.hashSync(demo.password, 12);
+      const demoHash = await hashPassword(demo.password);
       insertUser.run('mario', 'mario@shoplab.local', demoHash, 'user');
       insertUser.run('giulia', 'giulia@shoplab.local', demoHash, 'user');
     }
@@ -191,7 +195,7 @@ function seed() {
   }
 }
 
-seed();
+db.ready = seed();
 
 db.dataDir = dataDir;
 

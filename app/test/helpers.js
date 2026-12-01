@@ -182,6 +182,17 @@ async function apiLogin(server, user) {
   return data.token;
 }
 
+/**
+ * Apre il database dell'istanza in esecuzione (per ispezionare gli hash).
+ * La baseline ignora DATA_DIR e usa la propria cartella data/.
+ */
+function openDb(server) {
+  const Database = require('better-sqlite3');
+  const own = path.join(server.dataDir, 'shoplab.db');
+  const file = fs.existsSync(own) ? own : path.join(APP_DIR, 'data', 'shoplab.db');
+  return new Database(file);
+}
+
 /** Estrae l'ultimo link di reset stampato nei log del server. */
 function lastResetToken(server) {
   const all = [...server.logs.matchAll(/reset-password\?token=([a-f0-9]{64})/g)];
@@ -190,5 +201,5 @@ function lastResetToken(server) {
 
 module.exports = {
   APP_DIR, TEST_ENV, USERS,
-  startServer, stopServer, isAlive, Client, apiLogin, lastResetToken
+  startServer, stopServer, isAlive, Client, apiLogin, lastResetToken, openDb
 };
