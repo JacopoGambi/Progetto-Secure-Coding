@@ -56,6 +56,15 @@ function freePort() {
 async function startServer(extraEnv = {}) {
   const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shoplab-test-'));
+
+  // La baseline ignora DATA_DIR e scrive sempre in APP_DIR/data: per isolare
+  // i test tra loro, ogni istanza parte da un database pulito.
+  if (LEGACY) {
+    const legacyData = path.join(APP_DIR, 'data');
+    for (const f of fs.existsSync(legacyData) ? fs.readdirSync(legacyData) : []) {
+      if (/^(shoplab\.db|sessions\.sqlite)/.test(f)) fs.rmSync(path.join(legacyData, f), { force: true });
+    }
+  }
   const env = {
     ...process.env,
     ...TEST_ENV,

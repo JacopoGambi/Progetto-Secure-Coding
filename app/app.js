@@ -3,7 +3,7 @@ require('dotenv').config({ path: process.env.ENV_FILE || '.env' });
 
 const express = require('express');
 const session = require('express-session');
-const SQLiteStore = require('connect-sqlite3')(session);
+const SqliteSessionStore = require('./lib/sessionStore');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
@@ -47,19 +47,32 @@ app.use(express.json({ limit: '20kb' }));
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Dietro un reverse proxy HTTPS: necessario per req.ip (rate limit) e per
+// riconoscere la connessione come sicura (cookie Secure).
+if (config.trustProxy) {
+  app.set('trust proxy', config.trustProxy);
+}
+
+// Cookie di sessione (V-18):
+// - nome dedicato invece di "connect.sid" (meno fingerprinting); in produzione
+//   prefisso __Host- (richiede Secure, Path=/ e nessun Domain: cookie legato
+//   all'host esatto, non sovrascrivibile da sottodomini);
+// - Secure in produzione, HttpOnly sempre, SameSite=Lax;
+// - scadenza per inattività (rolling) di 30 minuti, invece di 7 giorni fissi;
+//   la durata massima assoluta è verificata nel middleware dell'utente.
 app.use(session({
-  store: new SQLiteStore({
-    db: 'sessions.sqlite',
-    dir: db.dataDir
-  }),
+  name: config.isProduction ? '__Host-shoplab.sid' : 'shoplab.sid',
+  store: new SqliteSessionStore(db),
   secret: config.sessionSecret,
   resave: false,
   saveUninitialized: false,
+  rolling: true,
   cookie: {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 1000 * 60 * 60 * 24 * 7
+    secure: config.isProduction,
+    path: '/',
+    maxAge: config.session.idleTimeout * 1000
   }
 }));
 
@@ -113,7 +126,9 @@ app.use((req, res, next) => {
 
   if (auth) {
     const user = loadUserStmt.get(auth.userId);
-    if (user && user.session_version === auth.version) {
+    // Durata massima assoluta: anche una sessione sempre attiva scade (V-18).
+    const expired = Date.now() - auth.createdAt > config.session.absoluteTimeout * 1000;
+    if (user && user.session_version === auth.version && !expired) {
       req.user = { id: user.id, username: user.username, email: user.email, role: user.role };
     } else {
       delete req.session.auth;
@@ -456,7 +471,7 @@ app.post('/login', authLimiter, validate({ body: schemas.login }, {
     if (err) return res.status(500).send('Errore sessione');
 
     // Solo identificativo e versione: il ruolo si legge sempre dal database.
-    req.session.auth = { userId: user.id, version: user.session_version };
+    req.session.auth = { userId: user.id, version: user.session_version, createdAt: Date.now() };
 
     res.redirect('/');
   });

@@ -36,6 +36,16 @@ const config = {
 
   sessionSecret: requireSecret('SESSION_SECRET', 32),
 
+  // Durata delle sessioni (V-18): scadenza per inattività e durata massima
+  // assoluta, in secondi.
+  session: {
+    idleTimeout: Number(env.SESSION_IDLE_TIMEOUT) || 30 * 60,
+    absoluteTimeout: Number(env.SESSION_ABSOLUTE_TIMEOUT) || 8 * 60 * 60
+  },
+
+  // Numero di reverse proxy fidati davanti all'app (per req.ip e HTTPS).
+  trustProxy: Number(env.TRUST_PROXY) || 0,
+
   payment: {
     apiUrl: env.PAYMENT_API_URL || '',
     apiKey: requireSecret('PAYMENT_API_KEY', 24),

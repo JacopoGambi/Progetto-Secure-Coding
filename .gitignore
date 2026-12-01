@@ -4,3 +4,4 @@ app/data/*.db*
 app/data/*.sqlite*
 app/public/uploads/*
 !app/public/uploads/.gitkeep
+.baseline-deps/
