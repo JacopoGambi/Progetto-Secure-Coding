@@ -904,10 +904,15 @@ app.get('/users/:id', validate({ params: schemas.idParam }), (req, res) => {
 // API REST
 // --------------------------------------------------
 
+// Ciclo di vita dei token API (V-08): durata breve, revoca esplicita e numero
+// massimo di token attivi per utente (i più vecchi vengono revocati).
+const API_TOKEN_TTL = 24 * 60 * 60;
+const MAX_API_TOKENS = 5;
+
 // Middleware autenticazione Bearer
 function requireApiAuth(req, res, next) {
   const authorization = req.headers.authorization || '';
-  const match = authorization.match(/^Bearer ([a-f0-9]{64})$/i);
+  const match = authorization.match(/^Bearer ([a-f0-9]{64})$/);
 
   if (!match) {
     return res.status(401).json({
@@ -933,6 +938,7 @@ function requireApiAuth(req, res, next) {
   }
 
   req.apiUser = record;
+  req.apiTokenHash = tokenHash;
   next();
 }
 
@@ -947,18 +953,32 @@ app.post('/api/login', authLimiter, validate({ body: schemas.login }), asyncHand
   }
 
   const token = createToken();
-  const expiresAt = Math.floor(Date.now() / 1000) +
-    30 * 24 * 60 * 60;
+  const now = Math.floor(Date.now() / 1000);
 
-  db.prepare(`
-    INSERT INTO api_tokens (user_id, token_hash, expires_at)
-    VALUES (?, ?, ?)
-  `).run(user.id, hashToken(token), expiresAt);
+  db.transaction(() => {
+    // Pulizia dei token scaduti dell'utente.
+    db.prepare('DELETE FROM api_tokens WHERE user_id = ? AND expires_at <= ?')
+      .run(user.id, now);
+
+    db.prepare(`
+      INSERT INTO api_tokens (user_id, token_hash, expires_at)
+      VALUES (?, ?, ?)
+    `).run(user.id, hashToken(token), now + API_TOKEN_TTL);
+
+    // Restano attivi solo gli ultimi MAX_API_TOKENS token emessi.
+    db.prepare(`
+      DELETE FROM api_tokens
+      WHERE user_id = ? AND id NOT IN (
+        SELECT id FROM api_tokens WHERE user_id = ?
+        ORDER BY id DESC LIMIT ?
+      )
+    `).run(user.id, user.id, MAX_API_TOKENS);
+  })();
 
   res.json({
     token,
     token_type: 'Bearer',
-    expires_in: 30 * 24 * 60 * 60,
+    expires_in: API_TOKEN_TTL,
     user: {
       id: user.id,
       username: user.username,
@@ -967,6 +987,18 @@ app.post('/api/login', authLimiter, validate({ body: schemas.login }), asyncHand
     }
   });
 }));
+
+// LOGOUT API: revoca il token usato nella richiesta.
+app.post('/api/logout', requireApiAuth, (req, res) => {
+  db.prepare('DELETE FROM api_tokens WHERE token_hash = ?').run(req.apiTokenHash);
+  res.status(204).end();
+});
+
+// LOGOUT API da tutti i dispositivi: revoca tutti i token dell'utente.
+app.post('/api/logout-all', requireApiAuth, (req, res) => {
+  db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(req.apiUser.id);
+  res.status(204).end();
+});
 
 // LISTA PRODOTTI
 app.get('/api/products', (req, res) => {
